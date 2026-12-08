@@ -28,20 +28,20 @@ $$\mathbb{P}\{X_j = 1\} = \mathbb{P}\{X_j = -1\} = \frac{1}{2}$$
 ---
 
 
-                       S_n
-                     3 |
-                       |
-                     2 |        •       •
-                       |       / \     / \
-                     1 |      •   •---•   •
-                       |     /             \
-                     0 |----•---------------•-------•---> n
-                       |   0  1   2   3   4   5   6 \ 7 / 8
-                    -1 |                             •
-                       |
-                    -2 |
-                       |
-                    -3 |
+      S_n
+    3 |
+      |
+    2 |        •       •
+      |       / \     / \
+    1 |      •   •---•   •
+      |     /             \
+    0 |----•---------------•-------•---> n
+      |   0  1   2   3   4   5   6 \ 7 / 8
+  -1 |                             •
+      |
+  -2 |
+      |
+  -3 |
 
 ---
 **그림 1. $x=0$에서의 1차원 랜덤 워크 (Figure 1. One dimensional random walk with $x = 0$)**
@@ -96,7 +96,7 @@ $$\underbrace{\frac{1}{2} \times \frac{1}{2} \times \frac{1}{2} \times \cdots \t
 
 $$\mathbb{P}\{S_{2n} = 0\} = \binom{2n}{n} 2^{-2n} = \frac{(2n)!}{n! n!} 2^{-2n}$$
 
-더 일반적으로, 워커가 $2j$에 위치하려면 $(n + j)$번의 +1 단계와 $(n - j)$번의 -1 단계가 있어야 합니다. +1 단계의 개수에 대한 확률은 매개변수 $2n$과 $1/2$을 갖는 이항 분포(binomial distribution)에 의해 주어집니다:
+더 일반적으로, $2n$을 움직인 후에 워커가 $2j$에 위치하려면 $(n + j)$번의 +1 단계와 $(n - j)$번의 -1 단계가 있어야 합니다. +1 단계의 개수에 대한 확률은 매개변수 $2n$과 $1/2$을 갖는 이항 분포(binomial distribution)에 의해 주어집니다:
 
 $$\mathbb{P}\{S_{2n} = 2j\} = \binom{2n}{n + j} 2^{-2n} = \frac{(2n)!}{(n + j)!(n - j)!} 2^{-2n}$$
 
@@ -121,11 +121,14 @@ $$(1.1) \quad \lim_{n \to \infty} b_n = C_0, \quad \text{단, } b_n = \frac{n!}{
 > $$b_n = b_1 \prod_{j=2}^n \frac{b_j}{b_{j-1}} = b_1 \prod_{j=2}^n [1 + \delta_j], \quad \text{단, } \delta_j = \frac{b_j}{b_{j-1}} - 1$$
 > 합이 수렴한다는 전제 하에 로그를 취하면 다음과 같습니다:
 > $$\lim_{n \to \infty} \log b_n = \log b_1 + \lim_{n \to \infty} \sum_{j=2}^n \log[1 + \delta_j] = \log b_1 + \sum_{j=2}^\infty \log[1 + \delta_j]$$
-> 수렴을 위한 필요조건은 $\delta_n \to 0$입니다. 로그의 테일러 급수는 $|\delta_n| \le 1/2$일 때 $|\log[1 + \delta_n]| \le c |\delta_n|$임을 보여주므로, 급수가 균등 수렴하기 위한 충분조건은 다음과 같습니다:
+> 수열 $b_n$이 상수$L$에 수렴한다는 것은 꼬리에서 그 상수 근처에 몷혀있다는 얘기고 몷혀있는 둘 사이에 증분($\Delta$)이 없어야 하고 그 얘기는 둘의 비가 1이다. 
+> 즉, 수렴을 위한 필요조건은 $\delta_n \to 0$입니다.
+> $$\lim_{n \to \infty} b_n = L \quad \Longrightarrow \quad \lim_{n \to \infty} \frac{b_n}{b_{n-1}} = \frac{L}{L} = 1, \quad \lim_{n \to \infty} \delta_n = 0$$
+>로그의 테일러 급수는 $|\delta_n| \le 1/2$일 때 $|\log[1 + \delta_n]| \le c |\delta_n|$임을 보여주므로, 급수가 균등 수렴하기 위한 충분조건은 다음과 같습니다:
 > $$\sum_{n=2}^\infty |\delta_n| < \infty$$
 > 비록 이 논증이 극한이 존재함을 증명하지만, 극한의 값 자체를 결정해주지는 않습니다.
 
-우선 $b_1 = e$임을 쉽게 확인할 수 있으며, $n \ge 2$일 때 다음과 같습니다:
+식(1.1)에 $b_1 = e$임을 쉽게 확인할 수 있으며, $n \ge 2$일 때 다음과 같습니다:
 
 $$(1.2) \quad \frac{b_n}{b_{n-1}} = e \left( \frac{n-1}{n} \right)^{n - \frac{1}{2}} = e \left( 1 - \frac{1}{n} \right)^n \left( 1 - \frac{1}{n} \right)^{-1/2}$$
 
