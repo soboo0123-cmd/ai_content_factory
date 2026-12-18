@@ -1,4 +1,4 @@
-﻿* [🏠 IFRS 17 CSM 산출 및 리스크 변동성 모델링 실무](/home.md)
+﻿* [🏠 IFRS 17 CSM 산출 및 리스크 변동성 모델링 실무](home.md)
 
 * **01 CSM 산출 기초**
   * [1.1 IFRS 17 부채 측정 기준과 CSM의 개념 (Building Blocks)](/contents/ifrs17_csm_risk_modeling/sec_01/sub_01_01_final.md)
