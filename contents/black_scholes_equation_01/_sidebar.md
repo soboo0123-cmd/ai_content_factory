@@ -1,4 +1,4 @@
-* [🏠 노벨상 수식의 향기](home.md)
+* [🏠 노벨상 수식의 향기](/docsify.md)
 
 * **요약(이산에서 연속으로)**
   * [0.0 원고_요약](/contents/black_scholes_equation_01/sec_0/CRR_원고_요약.md)
