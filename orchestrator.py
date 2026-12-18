@@ -42,7 +42,7 @@ def generate_sidebar(index_data):
         ensure_dir(book_dir)
         
         sidebar_path = os.path.join(book_dir, "_sidebar.md")
-        lines = [f"* [🏠 {book['book_title']}](home.md)", ""]
+        lines = [f"* [🏠 {book['book_title']}](/docsify.md)", ""]
         
         for section in book.get("sections", []):
             lines.append(f"* **{section['section_title']}**")
@@ -57,8 +57,11 @@ def generate_sidebar(index_data):
                     target_path = sub["history"]["v1"]["file_path"]
                 
                 if target_path:
-                    # 404 방지를 위해 사이드바 링크는 책 폴더 기준이 아닌, 전체 루트 경로(contents/[book_id]/...) 형태로 유지합니다.
+                    # 404 방지를 위해 최상위 루트 기준 절대경로(/contents/[book_id]/...) 형태로 유지합니다.
                     web_path = target_path.replace("\\", "/")
+                    if web_path.startswith("./"):
+                        web_path = web_path[2:]
+                    web_path = "/" + web_path.lstrip("/")
                     lines.append(f"  * [{sub['sub_title']}]({web_path})")
                 else:
                     # 파일이 없는 경우 링크 없이 텍스트만 렌더링
