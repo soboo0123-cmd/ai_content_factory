@@ -217,7 +217,7 @@
       subMaxLevel: 3,
       auto2top: true,
       homepage: 'docsify.md',
-      relativePath: false,
+      relativePath: true,
 
       darklightTheme: {
         siteFont: "PT Sans",
@@ -242,13 +242,7 @@
 
       latex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$']] },
       search: { maxAge: 86400000, paths: 'auto', placeholder: '검색어를 입력하세요', noData: '결과가 없습니다', depth: 6 },
-      pagination: { previousText: '이전 장', nextText: '다음 장', crossChapter: true, crossChapterText: true },
-      {
-    name: '내 문서',
-    relativePath: true, // 현재 파일 기준 상대경로(./, ../) 활성화
-    // 루트 파일이 main.md라면 아래도 추가:
-    // homepage: 'main.md',
-      }
+      pagination: { previousText: '이전 장', nextText: '다음 장', crossChapter: true, crossChapterText: true }
     };
   </script>
 
