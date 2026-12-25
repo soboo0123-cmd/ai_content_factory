@@ -1,0 +1,2565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LaTeX 컬러 에디터 v14</title>
+
+    <!-- KaTeX core CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        /* --- 기본값: 다크모드 --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            padding: 20px;
+            background-color: #121212;
+            color: #e0e0e0;
+            line-height: 1.6;
+            transition: background-color 0.25s, color 0.25s;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-width: 840px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 105px;
+            font-size: 15px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            padding: 12px;
+            background-color: #1e1e1e;
+            color: #e0e0e0;
+            border: 1px solid #333;
+            border-radius: 6px;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+        #preview {
+            padding: 26px;
+            border: 1px solid #333;
+            border-radius: 6px;
+            font-size: 21px;
+            background-color: #1e1e1e;
+            min-height: 72px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            overflow-wrap: break-word;
+            line-height: 1.8;
+        }
+        .preview-error {
+            color: #ff6b6b;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+        .preview-debug {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #aaa;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            word-break: break-all;
+        }
+
+        /* --- 터치/클릭 영역 및 중첩 구조 기호 처리 --- */
+        .katex * { pointer-events: none; }
+
+        .math-term {
+            position: relative;
+            z-index: 10;
+            pointer-events: auto !important;
+            border-radius: 3px;
+            padding: 0 1px;
+            display: inline-block;
+            cursor: pointer;
+            transition: background-color 0.12s, outline 0.12s;
+        }
+        .math-term:not(.math-term-container)::after {
+            content: '';
+            position: absolute;
+            top: -4px;
+            bottom: -4px;
+            left: -2px;
+            right: -2px;
+            z-index: 1;
+        }
+        .math-term:not(.math-term-container).hovered {
+            background-color: #2f3542;
+        }
+        .math-term:not(.math-term-container).selected {
+            background-color: #bbdefb !important;
+            color: #121212 !important;
+            outline: 2px solid #2196f3;
+        }
+        .math-term:not(.math-term-container).selected * {
+            color: #121212 !important;
+        }
+
+        /* 구조 컨테이너(\frac, \binom, \left...\right, \sqrt) */
+        .math-term-container {
+            pointer-events: none !important;
+            padding: 1px 2px;
+            border-radius: 4px;
+        }
+        .math-term-container .frac-line,
+        .math-term-container .mopen,
+        .math-term-container .mclose,
+        .math-term-container .sqrt-sign,
+        .math-term-container .hide-tail {
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+        .math-term-container .frac-line {
+            position: relative;
+        }
+        .math-term-container .frac-line::after {
+            content: '';
+            position: absolute;
+            top: -7px;
+            bottom: -7px;
+            left: -3px;
+            right: -3px;
+        }
+        .math-term-container.hovered {
+            outline: 2px dashed #64b5f6;
+            background-color: rgba(100, 181, 246, 0.12);
+        }
+        .math-term-container.selected {
+            outline: 2px solid #2196f3;
+            background-color: rgba(33, 150, 243, 0.2);
+        }
+
+        /* --- UI 레이아웃 --- */
+        .title-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .title-bar h2 { margin: 0; font-size: 18px; }
+        .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .action-btn {
+            padding: 6px 12px;
+            font-size: 13px;
+            border-radius: 6px;
+            cursor: pointer;
+            background-color: #2d2d2d;
+            color: #e0e0e0;
+            border: 1px solid #555;
+            transition: background 0.2s, opacity 0.2s;
+        }
+        .action-btn:hover:not(:disabled) { background-color: #3d3d3d; }
+        .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .theme-btn {
+            position: absolute;
+            top: -6px;
+            right: 0;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 20px;
+            cursor: pointer;
+            background-color: #2d2d2d;
+            color: #e0e0e0;
+            border: 1px solid #555;
+        }
+
+        .mode-toggle-area {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .mode-btn {
+            padding: 6px 14px;
+            font-size: 13px;
+            border-radius: 20px;
+            border: 1px solid #555;
+            background-color: #2d2d2d;
+            color: #e0e0e0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .mode-btn.active {
+            background-color: #2196f3;
+            color: #fff;
+            border-color: #2196f3;
+            font-weight: bold;
+        }
+        .range-btn {
+            padding: 6px 14px;
+            font-size: 13px;
+            border-radius: 6px;
+            border: 1px solid #f57c00;
+            background-color: #ff9800;
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .range-btn:hover { background-color: #fb8c00; }
+
+        .divider-v {
+            width: 1px;
+            height: 20px;
+            background-color: #444;
+            margin: 0 2px;
+        }
+        .selection-info {
+            font-size: 12px;
+            color: #aaa;
+        }
+        .hint-msg {
+            font-size: 12px;
+            color: #ffb74d;
+            min-height: 18px;
+        }
+
+        .palette-area {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .palette {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .color-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #fff;
+            box-shadow: 0 0 4px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s;
+            padding: 0;
+        }
+        .color-btn:hover { transform: scale(1.1); }
+        .color-picker-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            padding: 4px 10px;
+            border: 1px solid #555;
+            border-radius: 20px;
+            background-color: #252525;
+        }
+        .color-picker-wrap input[type="color"] {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: none;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        .format-toggle {
+            display: inline-flex;
+            border: 1px solid #555;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .format-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            border: none;
+            background-color: #2d2d2d;
+            color: #ccc;
+            cursor: pointer;
+        }
+        .format-btn.active {
+            background-color: #2196f3;
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .output-container { display: flex; gap: 10px; align-items: stretch; }
+        .output-container textarea { height: auto; flex-grow: 1; background-color: #242424; color: #fff; }
+        .copy-btn {
+            width: 110px;
+            background-color: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        .copy-btn:hover { background-color: #45a049; }
+
+        /* --- 수식 설명 추가 패널 --- */
+        .annotation-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 12px;
+            background-color: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 6px;
+        }
+        .annotation-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .annotation-select,
+        .annotation-input {
+            padding: 6px 10px;
+            font-size: 13px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background-color: #252525;
+            color: #e0e0e0;
+            box-sizing: border-box;
+        }
+        .annotation-input {
+            flex: 1 1 200px;
+            min-width: 160px;
+        }
+        .annotation-add-btn {
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 6px;
+            border: 1px solid #1976d2;
+            background-color: #2196f3;
+            color: #fff;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .annotation-add-btn:hover { background-color: #1e88e5; }
+        .annotation-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .annotation-empty {
+            font-size: 12px;
+            color: #888;
+        }
+        .annotation-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 6px 8px;
+            background-color: #242424;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+        }
+        .annotation-target-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background-color: #30363d;
+            color: #90caf9;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .annotation-item .annotation-select {
+            font-size: 12px;
+            padding: 4px 6px;
+        }
+        .annotation-item .annotation-input {
+            font-size: 12px;
+            padding: 4px 8px;
+            flex: 1 1 150px;
+            min-width: 120px;
+        }
+        .annotation-mode-chip {
+            padding: 4px 8px;
+            font-size: 11px;
+            border-radius: 4px;
+            border: 1px solid #555;
+            background-color: #2d2d2d;
+            color: #ccc;
+            cursor: pointer;
+        }
+        .annotation-mode-chip.is-latex {
+            background-color: #37474f;
+            color: #80deea;
+            border-color: #4dd0e1;
+        }
+        .annotation-del-btn {
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 4px;
+            border: 1px solid #a94442;
+            background-color: transparent;
+            color: #ff8a80;
+            cursor: pointer;
+        }
+        .annotation-del-btn:hover { background-color: rgba(255, 82, 82, 0.15); }
+
+        /* --- 라이트모드 --- */
+        body.light-mode { background-color: #f7f8fa; color: #222; }
+        body.light-mode textarea { background-color: #fff; color: #222; border: 1px solid #ccc; }
+        body.light-mode #preview { background-color: #fff; border: 1px solid #ddd; }
+        body.light-mode .action-btn,
+        body.light-mode .theme-btn,
+        body.light-mode .color-picker-wrap {
+            background-color: #fff;
+            color: #222;
+            border: 1px solid #ccc;
+        }
+        body.light-mode .action-btn:hover:not(:disabled) { background-color: #f0f0f0; }
+        body.light-mode .math-term:not(.math-term-container).hovered { background-color: #e3f2fd; }
+        body.light-mode .output-container textarea { background-color: #f1f3f5; color: #222; }
+        body.light-mode .mode-btn,
+        body.light-mode .format-btn {
+            background-color: #eee;
+            color: #333;
+            border-color: #ccc;
+        }
+        body.light-mode .mode-btn.active,
+        body.light-mode .format-btn.active {
+            background-color: #2196f3;
+            color: #fff;
+            border-color: #2196f3;
+        }
+        body.light-mode .divider-v { background-color: #ccc; }
+        body.light-mode .selection-info { color: #666; }
+        body.light-mode .hint-msg { color: #e65100; }
+        body.light-mode .color-btn { border-color: #ddd; }
+        body.light-mode .annotation-panel {
+            background-color: #fff;
+            border-color: #ddd;
+        }
+        body.light-mode .annotation-select,
+        body.light-mode .annotation-input {
+            background-color: #fff;
+            color: #222;
+            border-color: #ccc;
+        }
+        body.light-mode .annotation-item {
+            background-color: #f8f9fa;
+            border-color: #e0e0e0;
+        }
+        body.light-mode .annotation-target-badge {
+            background-color: #e3f2fd;
+            color: #1565c0;
+        }
+        body.light-mode .annotation-mode-chip {
+            background-color: #eee;
+            color: #333;
+            border-color: #ccc;
+        }
+        body.light-mode .annotation-mode-chip.is-latex {
+            background-color: #e0f7fa;
+            color: #006064;
+            border-color: #26c6da;
+        }
+        body.light-mode .annotation-del-btn {
+            border-color: #e57373;
+            color: #c62828;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button id="themeToggle" class="theme-btn" onclick="toggleTheme()">☀️ 라이트모드로 보기</button>
+
+    <div class="title-bar" style="margin-top: 32px;">
+        <h2>1. LaTeX 입력</h2>
+        <button class="action-btn" onclick="resetInput()">입력 초기화</button>
+    </div>
+    <textarea id="latexInput" spellcheck="false">$$C = \frac{1}{(1+r)^n} \sum_{j=a}^{n} \left[ \binom{n}{j} p^j (1-p)^{n-j} \left(S_0 u^j d^{n-j} - K\right) \right]$$</textarea>
+
+    <div class="title-bar">
+        <div class="btn-group">
+            <h2>2. 항 선택</h2>
+            <span id="selectionInfo" class="selection-info">선택됨: 0개</span>
+        </div>
+        <div class="mode-toggle-area">
+            <button id="modeSearchBtn" class="mode-btn active" onclick="setMode('search')" title="같은 기호를 한 번에 모두 선택">찾기</button>
+            <button id="modeSingleBtn" class="mode-btn" onclick="setMode('single')" title="기호를 하나씩 개별 선택/해제">개별</button>
+            <span class="divider-v" aria-hidden="true"></span>
+            <button class="range-btn" onclick="applyRangeSelection()" title="선택한 두 항 사이의 모든 항을 포함">범위 선택</button>
+            <button class="action-btn" onclick="clearSelection()">선택 해제</button>
+        </div>
+    </div>
+    <div id="hintMsg" class="hint-msg"></div>
+
+    <div id="preview"></div>
+
+    <div class="title-bar">
+        <h2>3. 색상 지정</h2>
+        <div class="btn-group">
+            <button id="undoBtn" class="action-btn" onclick="undoColor()" disabled>실행 취소</button>
+            <button class="action-btn" onclick="resetColors()">전체 색상 초기화</button>
+        </div>
+    </div>
+    <div class="palette-area">
+        <div class="palette">
+            <button class="color-btn" style="background-color: #e53935;" aria-label="빨강" title="빨강 (#e53935)" onclick="applyColor('#e53935')"></button>
+            <button class="color-btn" style="background-color: #1e88e5;" aria-label="파랑" title="파랑 (#1e88e5)" onclick="applyColor('#1e88e5')"></button>
+            <button class="color-btn" style="background-color: #43a047;" aria-label="초록" title="초록 (#43a047)" onclick="applyColor('#43a047')"></button>
+            <button class="color-btn" style="background-color: #f9a825;" aria-label="노랑/골드" title="골드 (#f9a825)" onclick="applyColor('#f9a825')"></button>
+            <button class="color-btn" style="background-color: #8e24aa;" aria-label="보라" title="보라 (#8e24aa)" onclick="applyColor('#8e24aa')"></button>
+            <label class="color-picker-wrap" title="원하는 색상을 직접 선택해 바로 적용">
+                <span>직접 선택</span>
+                <input type="color" id="customColorPicker" value="#ff7043">
+                <button class="action-btn" style="padding: 3px 8px; font-size: 12px;" onclick="applyCustomColor()">적용</button>
+            </label>
+            <button class="action-btn" onclick="applyColor(null)">선택한 기호 색상만 지우기</button>
+        </div>
+    </div>
+
+    <div class="title-bar">
+        <h2>4. 수식 설명 추가</h2>
+        <button id="resetAnnotationsBtn" class="action-btn" onclick="resetAnnotations()" disabled>전체 설명 초기화</button>
+    </div>
+    <div class="annotation-panel">
+        <div class="annotation-controls">
+            <select id="annotationKind" class="annotation-select" aria-label="설명 위치/형태">
+                <option value="underbrace">아래 괄호 (\underbrace)</option>
+                <option value="overbrace">위 괄호 (\overbrace)</option>
+                <option value="underset">아래 글자 (\underset)</option>
+                <option value="overset">위 글자 (\overset)</option>
+            </select>
+            <input type="text" id="annotationLabel" class="annotation-input" placeholder="설명 입력 (예: 할인계수, 위험중립확률)" autocomplete="off">
+            <div class="format-toggle" role="group" aria-label="설명 입력 형식">
+                <button type="button" id="annModeTextBtn" class="format-btn active" onclick="setAnnotationInputMode(false)" title="한글·일반 문장 (\text{...} 자동 감싸기 및 특수문자 이스케이프)">텍스트</button>
+                <button type="button" id="annModeLatexBtn" class="format-btn" onclick="setAnnotationInputMode(true)" title="LaTeX 수식 그대로 입력">수식</button>
+            </div>
+            <button type="button" class="annotation-add-btn" onclick="addAnnotation()">설명 추가</button>
+        </div>
+        <div id="annotationList" class="annotation-list"></div>
+    </div>
+
+    <div class="title-bar">
+        <h2>최종 출력 코드</h2>
+        <div class="format-toggle" role="group" aria-label="출력 형식">
+            <button id="fmtKatexBtn" class="format-btn active" onclick="setOutputFormat('katex')">KaTeX / 웹 (#hex)</button>
+            <button id="fmtLatexBtn" class="format-btn" onclick="setOutputFormat('latex')">표준 LaTeX ([HTML])</button>
+        </div>
+    </div>
+    <div class="output-container">
+        <textarea id="latexOutput" readonly spellcheck="false"></textarea>
+        <button id="copyBtn" class="copy-btn" onclick="copyToClipboard()">코드 복사</button>
+    </div>
+</div>
+
+<script>
+    // --- 상태 관리 ---
+    let tokenColors = {};       // { [id: number]: '#rrggbb' }
+    let annotations = [];       // [{ id, blockIdx, minId, maxId, ids, kind, label, isLatex, targetPreview }]
+    let annotationSeqId = 1;
+    let annotationInputIsLatex = false;
+    let colorHistory = [];      // Undo 스택: { colors: object, annotations: array, input: string | null }
+    let selectedIds = new Set();
+    let tokenRegistry = [];     // idx -> 대표 문자열 (찾기 모드 매칭용)
+    let tokenBlockIds = [];     // idx -> 수식 블록 인덱스 (범위 선택 경계 제한용)
+    let blockASTs = [];         // blockIdx -> 마지막 파싱된 AST (설명 대상 연속 구간 검증용)
+    let currentMode = 'search'; // 'search' | 'single'
+    let outputFormat = 'katex'; // 'katex' | 'latex'
+    let lastLatexInput = document.getElementById('latexInput').value;
+    let copyTimer = null;
+    let hintTimer = null;
+
+    const MAX_HISTORY = 50;
+    const MIXED = Symbol('MIXED');
+    const ANNOTATION_KINDS = new Set(['underbrace', 'overbrace', 'underset', 'overset']);
+
+    const encodeClass = (str) => {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return 'term-' + btoa(bin).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    };
+
+    // --- LaTeX 명령어 분류 ---
+    const BIG_OP_COMMANDS = new Set([
+        '\\sum', '\\prod', '\\coprod', '\\int', '\\iint', '\\iiint', '\\oint',
+        '\\bigcup', '\\bigcap', '\\bigsqcup', '\\bigvee', '\\bigwedge',
+        '\\bigoplus', '\\bigotimes', '\\lim', '\\limsup', '\\liminf',
+        '\\sup', '\\inf', '\\max', '\\min'
+    ]);
+
+    const BIN_COMMANDS = new Set([
+        '\\cdot', '\\times', '\\div', '\\pm', '\\mp', '\\ast', '\\star',
+        '\\circ', '\\bullet', '\\cup', '\\cap', '\\uplus', '\\sqcap', '\\sqcup',
+        '\\vee', '\\wedge', '\\oplus', '\\otimes', '\\setminus'
+    ]);
+
+    const REL_COMMANDS = new Set([
+        '\\leq', '\\le', '\\geq', '\\ge', '\\approx', '\\neq', '\\ne', '\\equiv',
+        '\\propto', '\\sim', '\\simeq', '\\cong', '\\in', '\\notin', '\\ni',
+        '\\subset', '\\supset', '\\subseteq', '\\supseteq', '\\prec', '\\succ',
+        '\\rightarrow', '\\to', '\\leftarrow', '\\gets', '\\Rightarrow', '\\Leftarrow',
+        '\\leftrightarrow', '\\Leftrightarrow', '\\mapsto', '\\implies', '\\iff', '\\perp', '\\parallel'
+    ]);
+
+    const SAFE_ORD_COMMANDS = new Set([
+        '\\alpha', '\\beta', '\\gamma', '\\delta', '\\epsilon', '\\varepsilon', '\\zeta', '\\eta',
+        '\\theta', '\\vartheta', '\\iota', '\\kappa', '\\lambda', '\\mu', '\\nu', '\\xi', '\\pi',
+        '\\varpi', '\\rho', '\\varrho', '\\sigma', '\\varsigma', '\\tau', '\\upsilon', '\\phi',
+        '\\varphi', '\\chi', '\\psi', '\\omega',
+        '\\Gamma', '\\Delta', '\\Theta', '\\Lambda', '\\Xi', '\\Pi', '\\Sigma', '\\Upsilon',
+        '\\Phi', '\\Psi', '\\Omega',
+        '\\infty', '\\partial', '\\nabla', '\\hbar', '\\ell', '\\Re', '\\Im', '\\wp',
+        '\\emptyset', '\\varnothing', '\\forall', '\\exists', '\\neg', '\\angle', '\\triangle',
+        '\\ldots', '\\cdots', '\\vdots', '\\ddots', '\\dots',
+        '\\sin', '\\cos', '\\tan', '\\sec', '\\csc', '\\cot',
+        '\\arcsin', '\\arccos', '\\arctan', '\\sinh', '\\cosh', '\\tanh',
+        '\\log', '\\ln', '\\lg', '\\exp', '\\det', '\\dim', '\\gcd', '\\arg', '\\ker',
+        '\\%'
+    ]);
+
+    const CMD2_SET = new Set(['\\frac', '\\dfrac', '\\tfrac', '\\cfrac', '\\binom', '\\dbinom', '\\tbinom']);
+
+    const CMD1_SET = new Set([
+        '\\hat', '\\bar', '\\tilde', '\\vec', '\\dot', '\\ddot', '\\breve', '\\check', '\\grave', '\\acute',
+        '\\overline', '\\underline', '\\widehat', '\\widetilde', '\\overbrace', '\\underbrace',
+        '\\cancel', '\\bcancel', '\\xcancel', '\\sout', '\\boxed', '\\fbox',
+        '\\mathbb', '\\mathbf', '\\mathrm', '\\mathit', '\\mathcal', '\\mathfrak', '\\mathsf', '\\mathtt',
+        '\\boldsymbol', '\\pmb', '\\text', '\\textrm', '\\textbf', '\\textit', '\\texttt', '\\textsf'
+    ]);
+
+    // 내부 인자를 토큰화하지 않고 통째로 하나의 선택 가능(또는 보호) 노드로 다루는 텍스트/연산자 명령
+    const ATOMIC_TEXT_CMD_SET = new Set([
+        '\\text', '\\textrm', '\\textbf', '\\textit', '\\texttt', '\\textsf', '\\operatorname'
+    ]);
+
+    const DELIM_SIZE_CMDS = new Set([
+        '\\big', '\\Big', '\\bigg', '\\Bigg',
+        '\\bigl', '\\Bigl', '\\biggl', '\\Biggl',
+        '\\bigr', '\\Bigr', '\\biggr', '\\Biggr',
+        '\\bigm', '\\Bigm', '\\biggm', '\\Biggm'
+    ]);
+
+    const PROTECTED_ENV_CMDS = new Set(['\\begin', '\\end']);
+    const PROTECTED_LAYOUT_1ARG = new Set(['\\hspace', '\\vspace', '\\kern', '\\mkern', '\\url', '\\color', '\\pagecolor']);
+    const PROTECTED_LAYOUT_2ARG = new Set(['\\href', '\\htmlClass', '\\htmlStyle', '\\htmlId']);
+
+    // --- 경량 LaTeX AST 파서 ---
+    function parseMathToAST(src, nextId, blockIdx = 0) {
+        let i = 0;
+        const len = src.length;
+
+        function registerToken(id, label) {
+            tokenRegistry[id] = label;
+            tokenBlockIds[id] = blockIdx;
+        }
+
+        function skipWsText() {
+            let start = i;
+            while (i < len && /\s/.test(src[i])) i++;
+            return src.slice(start, i);
+        }
+
+        function readBracedRaw() {
+            if (i >= len || src[i] !== '{') return null;
+            const start = i;
+            let depth = 0;
+            while (i < len) {
+                if (src[i] === '\\' && i + 1 < len) {
+                    i += 2;
+                    continue;
+                }
+                if (src[i] === '{') depth++;
+                else if (src[i] === '}') {
+                    depth--;
+                    if (depth === 0) {
+                        i++;
+                        return src.slice(start, i);
+                    }
+                }
+                i++;
+            }
+            return src.slice(start, i);
+        }
+
+        function readBracketedRaw() {
+            if (i >= len || src[i] !== '[') return null;
+            const start = i;
+            let braceDepth = 0;
+            i++; // '['
+            while (i < len) {
+                if (src[i] === '\\' && i + 1 < len) {
+                    i += 2;
+                    continue;
+                }
+                if (src[i] === '{') braceDepth++;
+                else if (src[i] === '}' && braceDepth > 0) braceDepth--;
+                else if (src[i] === ']' && braceDepth === 0) {
+                    i++;
+                    return src.slice(start, i);
+                }
+                i++;
+            }
+            return src.slice(start, i);
+        }
+
+        function readDelimiterToken() {
+            const ws = skipWsText();
+            if (i >= len) return null;
+            let delim = '';
+            if (src[i] === '\\') {
+                const m = src.slice(i).match(/^\\([a-zA-Z]+|[^a-zA-Z])/);
+                if (m) {
+                    delim = m[0];
+                    i += delim.length;
+                }
+            } else {
+                delim = src[i];
+                i++;
+            }
+            return { ws, delim };
+        }
+
+        function peekCommand() {
+            if (i >= len || src[i] !== '\\') return null;
+            const m = src.slice(i).match(/^\\([a-zA-Z]+|[^a-zA-Z])/);
+            return m ? m[0] : null;
+        }
+
+        function parseSingleArg() {
+            const ws = skipWsText();
+            if (i >= len) return { ws, node: { type: 'raw', text: '' } };
+            if (src[i] === '{') {
+                i++; // '{'
+                const content = parseSeq(() => i < len && src[i] === '}');
+                if (i < len && src[i] === '}') i++;
+                return { ws, node: { type: 'group', content } };
+            }
+            const node = parsePrimary();
+            return { ws, node: node || { type: 'raw', text: '' } };
+        }
+
+        function getCharMathType(ch) {
+            if (ch === '+' || ch === '-' || ch === '*') return 'bin';
+            if (ch === '=' || ch === '<' || ch === '>') return 'rel';
+            if (ch === '(' || ch === '[') return 'open';
+            if (ch === ')' || ch === ']') return 'close';
+            return 'ord';
+        }
+
+        function getCmdMathType(cmd) {
+            if (BIG_OP_COMMANDS.has(cmd)) return 'op';
+            if (BIN_COMMANDS.has(cmd)) return 'bin';
+            if (REL_COMMANDS.has(cmd)) return 'rel';
+            if (cmd === '\\{' || cmd === '\\langle') return 'open';
+            if (cmd === '\\}' || cmd === '\\rangle') return 'close';
+            return 'ord';
+        }
+
+        function makeAtom(text, mathType, isBigOp = false) {
+            const id = nextId();
+            registerToken(id, text);
+            return { type: 'atom', id, text, mathType, isBigOp };
+        }
+
+        function parsePrimary() {
+            if (i >= len) return null;
+            const ch = src[i];
+
+            if (/\s/.test(ch)) {
+                return { type: 'ws', text: skipWsText() };
+            }
+
+            if (ch === '{') {
+                i++;
+                const content = parseSeq(() => i < len && src[i] === '}');
+                if (i < len && src[i] === '}') i++;
+                return { type: 'group', content };
+            }
+
+            if (ch === '\\') {
+                const cmd = peekCommand();
+                if (!cmd) {
+                    i++;
+                    return { type: 'raw', text: '\\' };
+                }
+
+                // \left ... \right
+                if (cmd === '\\left') {
+                    i += cmd.length;
+                    const leftInfo = readDelimiterToken();
+                    if (!leftInfo) {
+                        return { type: 'raw', text: '\\left' };
+                    }
+                    const id = nextId();
+                    let foundRight = false;
+                    let rightInfo = null;
+                    const body = parseSeq(() => {
+                        const c = peekCommand();
+                        if (c === '\\right') {
+                            foundRight = true;
+                            return true;
+                        }
+                        return false;
+                    });
+                    if (foundRight) {
+                        i += 6; // '\right'
+                        rightInfo = readDelimiterToken();
+                    }
+                    if (foundRight && rightInfo) {
+                        registerToken(id, `\\left${leftInfo.delim}...\\right${rightInfo.delim}`);
+                        return {
+                            type: 'delimited',
+                            id,
+                            leftWs: leftInfo.ws,
+                            left: leftInfo.delim,
+                            rightWs: rightInfo.ws,
+                            right: rightInfo.delim,
+                            body
+                        };
+                    } else {
+                        // 닫는 \right가 아직 입력되지 않은 미완성 수식 폴백 (DOM 미렌더링이므로 tokenRegistry에 등록하지 않음)
+                        return {
+                            type: 'seq',
+                            items: [
+                                { type: 'raw', text: `\\left${leftInfo.ws}${leftInfo.delim}` },
+                                body
+                            ]
+                        };
+                    }
+                }
+
+                // \begin{env} / \end{env}
+                if (PROTECTED_ENV_CMDS.has(cmd)) {
+                    i += cmd.length;
+                    const ws = skipWsText();
+                    const arg = readBracedRaw() || '';
+                    let extra = '';
+                    if (cmd === '\\begin') {
+                        const ws2 = skipWsText();
+                        if (src[i] === '[') extra = ws2 + (readBracketedRaw() || '');
+                        else if (arg === '{array}' && src[i] === '{') extra = ws2 + (readBracedRaw() || '');
+                        else i -= ws2.length;
+                    }
+                    return { type: 'raw', text: cmd + ws + arg + extra, isBarrier: true };
+                }
+
+                // \textcolor[opt]{color}{body} -> 색상 인자는 보호하고 body는 편집/재색칠 가능하게 파싱
+                if (cmd === '\\textcolor') {
+                    i += cmd.length;
+                    const ws1 = skipWsText();
+                    let opt = '';
+                    if (src[i] === '[') opt = readBracketedRaw() || '';
+                    const ws2 = skipWsText();
+                    const colorArg = readBracedRaw() || '';
+                    const bodyArg = parseSingleArg();
+                    return {
+                        type: 'existing_textcolor',
+                        prefix: cmd + ws1 + opt + ws2 + colorArg,
+                        wsBetween: bodyArg.ws,
+                        arg: bodyArg.node
+                    };
+                }
+
+                // \hspace{...}, \color{...} 등 1인자 보호 명령
+                if (PROTECTED_LAYOUT_1ARG.has(cmd)) {
+                    i += cmd.length;
+                    const ws = skipWsText();
+                    let opt = '';
+                    if (src[i] === '[') opt = readBracketedRaw() || '';
+                    const ws2 = skipWsText();
+                    const arg = readBracedRaw() || '';
+                    const isColorBarrier = cmd === '\\color' || cmd === '\\pagecolor';
+                    return { type: 'raw', text: cmd + ws + opt + ws2 + arg, isBarrier: isColorBarrier };
+                }
+
+                // \href{url}{text} 등 2인자 보호 명령
+                if (PROTECTED_LAYOUT_2ARG.has(cmd)) {
+                    i += cmd.length;
+                    const ws1 = skipWsText();
+                    const arg1 = readBracedRaw() || '';
+                    const ws2 = skipWsText();
+                    const arg2 = readBracedRaw() || '';
+                    return { type: 'raw', text: cmd + ws1 + arg1 + ws2 + arg2 };
+                }
+
+                // \text{...}, \operatorname{...} 등 -> 통째로 하나의 선택 가능한 atom
+                if (ATOMIC_TEXT_CMD_SET.has(cmd)) {
+                    i += cmd.length;
+                    let star = '';
+                    if (cmd === '\\operatorname' && src[i] === '*') { star = '*'; i++; }
+                    const ws = skipWsText();
+                    const rawArg = readBracedRaw();
+                    if (rawArg !== null) {
+                        return makeAtom(cmd + star + ws + rawArg, 'ord', false);
+                    }
+                    return { type: 'raw', text: cmd + star + ws };
+                }
+
+                // \frac, \binom 등 2인자 구조 명령 (컨테이너 선택 가능)
+                if (CMD2_SET.has(cmd)) {
+                    i += cmd.length;
+                    const id = nextId();
+                    registerToken(id, cmd);
+                    const a1 = parseSingleArg();
+                    const a2 = parseSingleArg();
+                    return {
+                        type: 'cmd2',
+                        id,
+                        cmd,
+                        ws1: a1.ws,
+                        arg1: a1.node,
+                        ws2: a2.ws,
+                        arg2: a2.node
+                    };
+                }
+
+                // \sqrt[opt]{body} (컨테이너 선택 가능)
+                if (cmd === '\\sqrt') {
+                    i += cmd.length;
+                    const id = nextId();
+                    registerToken(id, '\\sqrt');
+                    const wsOpt = skipWsText();
+                    let opt = null;
+                    if (src[i] === '[') {
+                        i++; // '['
+                        const optSeq = parseSeq(() => i < len && src[i] === ']');
+                        if (i < len && src[i] === ']') i++;
+                        opt = optSeq;
+                    } else {
+                        i -= wsOpt.length;
+                    }
+                    const bodyArg = parseSingleArg();
+                    return {
+                        type: 'sqrt',
+                        id,
+                        wsOpt: opt ? wsOpt : '',
+                        opt,
+                        wsBody: bodyArg.ws,
+                        body: bodyArg.node
+                    };
+                }
+
+                // \hat, \vec, \mathbb, \mathbf, \overline, \cancel 등 1인자 래퍼 명령
+                if (CMD1_SET.has(cmd)) {
+                    i += cmd.length;
+                    const a = parseSingleArg();
+                    return { type: 'cmd1', cmd, ws: a.ws, arg: a.node };
+                }
+
+                // \big(, \Big[, \bigg\{ 등 크기 조절 구분자
+                if (DELIM_SIZE_CMDS.has(cmd)) {
+                    i += cmd.length;
+                    const delimInfo = readDelimiterToken();
+                    if (delimInfo) {
+                        const fullText = cmd + delimInfo.ws + delimInfo.delim;
+                        const d = delimInfo.delim;
+                        const mType = (cmd.endsWith('l') || d === '(' || d === '[' || d === '\\{' || d === '\\langle')
+                            ? 'open'
+                            : (cmd.endsWith('r') || d === ')' || d === ']' || d === '\\}' || d === '\\rangle')
+                                ? 'close'
+                                : 'ord';
+                        return makeAtom(fullText, mType, false);
+                    }
+                    return { type: 'raw', text: cmd };
+                }
+
+                // 일반 명령어
+                i += cmd.length;
+                if (cmd === '\\{' || cmd === '\\}') {
+                    return makeAtom(cmd, getCmdMathType(cmd), false);
+                }
+                if (BIG_OP_COMMANDS.has(cmd)) {
+                    return makeAtom(cmd, 'op', true);
+                }
+                if (BIN_COMMANDS.has(cmd) || REL_COMMANDS.has(cmd) || SAFE_ORD_COMMANDS.has(cmd)) {
+                    return makeAtom(cmd, getCmdMathType(cmd), false);
+                }
+                // \\ (행바꿈) 등은 행렬/정렬 셀 경계
+                return { type: 'raw', text: cmd, isBarrier: cmd === '\\\\' };
+            }
+
+            // 셀/구조 특수 문자
+            if (ch === '&' || ch === '~' || ch === '#') {
+                i++;
+                return { type: 'raw', text: ch, isBarrier: ch === '&' };
+            }
+
+            // 일반 선택 가능 문자/숫자/연산자
+            if (/[a-zA-Z0-9+\-=().,:;!?|<>/*'\[\]]/.test(ch)) {
+                i++;
+                return makeAtom(ch, getCharMathType(ch), false);
+            }
+
+            // 그 외 문자 (한글 주석 등)
+            i++;
+            return { type: 'raw', text: ch };
+        }
+
+        function parseSeq(stopPred) {
+            const items = [];
+            while (i < len) {
+                if (stopPred && stopPred()) break;
+                const ch = src[i];
+                if (ch === '}') break;
+
+                if (ch === '_' || ch === '^') {
+                    const isSub = ch === '_';
+                    i++;
+                    const arg = parseSingleArg();
+                    // 직전 non-ws 항목에 첨자 결합
+                    let prevIdx = items.length - 1;
+                    while (prevIdx >= 0 && items[prevIdx].type === 'ws') prevIdx--;
+
+                    if (prevIdx >= 0 && items[prevIdx].type !== 'raw') {
+                        const trailingWs = items.slice(prevIdx + 1).map(n => n.text).join('');
+                        const prev = items[prevIdx];
+                        if (prev.type === 'scripted' && ((isSub && !prev.sub) || (!isSub && !prev.sup))) {
+                            if (isSub) {
+                                prev.sub = arg.node;
+                                prev.subWs = trailingWs;
+                                prev.subArgWs = arg.ws;
+                            } else {
+                                prev.sup = arg.node;
+                                prev.supWs = trailingWs;
+                                prev.supArgWs = arg.ws;
+                            }
+                            items.length = prevIdx + 1;
+                            continue;
+                        } else if (prev.type !== 'scripted') {
+                            const scriptedNode = {
+                                type: 'scripted',
+                                base: prev,
+                                sub: isSub ? arg.node : null,
+                                sup: isSub ? null : arg.node,
+                                subFirst: isSub,
+                                subWs: isSub ? trailingWs : '',
+                                subArgWs: isSub ? arg.ws : '',
+                                supWs: isSub ? '' : trailingWs,
+                                supArgWs: isSub ? '' : arg.ws
+                            };
+                            items[prevIdx] = scriptedNode;
+                            items.length = prevIdx + 1;
+                            continue;
+                        }
+                    }
+                    // 앞선 base가 없는 단독 _ 또는 ^ (예: {}_1 등)
+                    items.push({ type: 'raw', text: ch + arg.ws });
+                    items.push(arg.node);
+                    continue;
+                }
+
+                const node = parsePrimary();
+                if (!node) break;
+                items.push(node);
+            }
+            return { type: 'seq', items };
+        }
+
+        return parseSeq(null);
+    }
+
+    // --- 색상 & 수식 설명 Formatting 헬퍼 ---
+    function formatColorTag(color, content) {
+        if (outputFormat === 'latex') {
+            const hex = color.replace('#', '').toUpperCase();
+            return `\\textcolor[HTML]{${hex}}{${content}}`;
+        }
+        return `\\textcolor{${color}}{${content}}`;
+    }
+
+    function escapeLatexText(str) {
+        return str
+            .replace(/\\/g, '\\textbackslash{}')
+            .replace(/([{}%$&#_])/g, '\\$1')
+            .replace(/~/g, '\\textasciitilde{}')
+            .replace(/\^/g, '\\textasciicircum{}');
+    }
+
+    function formatAnnotationLabel(ann) {
+        const raw = (ann.label || '').trim();
+        if (ann.isLatex) return raw;
+        return `\\text{${escapeLatexText(raw)}}`;
+    }
+
+    function wrapWithAnnotation(ann, innerLatex) {
+        const labelCode = formatAnnotationLabel(ann);
+        switch (ann.kind) {
+            case 'underbrace':
+                return `\\underbrace{${innerLatex}}_{${labelCode}}`;
+            case 'overbrace':
+                return `\\overbrace{${innerLatex}}^{${labelCode}}`;
+            case 'underset':
+                return `\\underset{${labelCode}}{${innerLatex}}`;
+            case 'overset':
+                return `\\overset{${labelCode}}{${innerLatex}}`;
+        }
+        return innerLatex;
+    }
+
+    function cloneAnnotations(list) {
+        return list.map(a => ({ ...a, ids: a.ids.slice() }));
+    }
+
+    // --- AST 토큰 범위 및 설명 매칭 헬퍼 ---
+    function collectTokenInfo(node, outIds = []) {
+        if (!node) return outIds;
+        switch (node.type) {
+            case 'atom':
+                outIds.push(node.id);
+                break;
+            case 'seq':
+                for (const it of node.items) collectTokenInfo(it, outIds);
+                break;
+            case 'group':
+                collectTokenInfo(node.content, outIds);
+                break;
+            case 'cmd2':
+                outIds.push(node.id);
+                collectTokenInfo(node.arg1, outIds);
+                collectTokenInfo(node.arg2, outIds);
+                break;
+            case 'delimited':
+                outIds.push(node.id);
+                collectTokenInfo(node.body, outIds);
+                break;
+            case 'sqrt':
+                outIds.push(node.id);
+                if (node.opt) collectTokenInfo(node.opt, outIds);
+                collectTokenInfo(node.body, outIds);
+                break;
+            case 'cmd1':
+            case 'existing_textcolor':
+                collectTokenInfo(node.arg, outIds);
+                break;
+            case 'scripted':
+                collectTokenInfo(node.base, outIds);
+                if (node.sub) collectTokenInfo(node.sub, outIds);
+                if (node.sup) collectTokenInfo(node.sup, outIds);
+                break;
+        }
+        return outIds;
+    }
+
+    function getNodeBounds(node) {
+        const ids = collectTokenInfo(node, []);
+        if (ids.length === 0) return null;
+        let minId = ids[0], maxId = ids[0];
+        for (let i = 1; i < ids.length; i++) {
+            if (ids[i] < minId) minId = ids[i];
+            if (ids[i] > maxId) maxId = ids[i];
+        }
+        return { minId, maxId, ids };
+    }
+
+    function hasBarrierInNode(node) {
+        if (!node) return false;
+        if (node.type === 'raw') return !!node.isBarrier;
+        if (node.type === 'seq') return node.items.some(hasBarrierInNode);
+        if (node.type === 'group') return hasBarrierInNode(node.content);
+        if (node.type === 'cmd2') return hasBarrierInNode(node.arg1) || hasBarrierInNode(node.arg2);
+        if (node.type === 'delimited') return hasBarrierInNode(node.body);
+        if (node.type === 'sqrt') return (node.opt ? hasBarrierInNode(node.opt) : false) || hasBarrierInNode(node.body);
+        if (node.type === 'cmd1' || node.type === 'existing_textcolor') return hasBarrierInNode(node.arg);
+        if (node.type === 'scripted') {
+            return hasBarrierInNode(node.base) ||
+                (node.sub ? hasBarrierInNode(node.sub) : false) ||
+                (node.sup ? hasBarrierInNode(node.sup) : false);
+        }
+        return false;
+    }
+
+    function extractPlainLatex(node) {
+        if (!node) return '';
+        switch (node.type) {
+            case 'ws':
+            case 'raw':
+                return node.text;
+            case 'seq':
+                return node.items.map(extractPlainLatex).join('');
+            case 'group':
+                return `{${extractPlainLatex(node.content)}}`;
+            case 'atom':
+                return node.text;
+            case 'cmd2': {
+                const s1 = node.arg1.type === 'group' ? extractPlainLatex(node.arg1) : `{${extractPlainLatex(node.arg1)}}`;
+                const s2 = node.arg2.type === 'group' ? extractPlainLatex(node.arg2) : `{${extractPlainLatex(node.arg2)}}`;
+                return `${node.cmd}${node.ws1}${s1}${node.ws2}${s2}`;
+            }
+            case 'delimited':
+                return `\\left${node.leftWs}${node.left}${extractPlainLatex(node.body)}\\right${node.rightWs}${node.right}`;
+            case 'sqrt': {
+                const opt = node.opt ? `[${extractPlainLatex(node.opt)}]` : '';
+                const body = node.body.type === 'group' ? extractPlainLatex(node.body) : `{${extractPlainLatex(node.body)}}`;
+                return `\\sqrt${node.wsOpt}${opt}${node.wsBody}${body}`;
+            }
+            case 'cmd1': {
+                const a = node.arg.type === 'group' ? extractPlainLatex(node.arg) : `{${extractPlainLatex(node.arg)}}`;
+                return `${node.cmd}${node.ws}${a}`;
+            }
+            case 'existing_textcolor': {
+                const a = node.arg.type === 'group' ? extractPlainLatex(node.arg) : `{${extractPlainLatex(node.arg)}}`;
+                return `${node.prefix}${node.wsBetween}${a}`;
+            }
+            case 'scripted': {
+                let res = extractPlainLatex(node.base);
+                const emitS = (part, sym, ws1, ws2) => {
+                    const p = extractPlainLatex(part);
+                    const b = part.type === 'group' ? p : `{${p}}`;
+                    return `${ws1}${sym}${ws2}${b}`;
+                };
+                if (node.subFirst) {
+                    if (node.sub) res += emitS(node.sub, '_', node.subWs, node.subArgWs);
+                    if (node.sup) res += emitS(node.sup, '^', node.supWs, node.supArgWs);
+                } else {
+                    if (node.sup) res += emitS(node.sup, '^', node.supWs, node.supArgWs);
+                    if (node.sub) res += emitS(node.sub, '_', node.subWs, node.subArgWs);
+                }
+                return res;
+            }
+        }
+        return '';
+    }
+
+    function findAnnotationSpan(items, startIdx, ctx) {
+        if (!ctx || !ctx.blockAnns || ctx.blockAnns.length === 0) return null;
+        const firstBounds = getNodeBounds(items[startIdx]);
+        if (!firstBounds) return null;
+
+        for (const ann of ctx.blockAnns) {
+            if (ctx.consumed.has(ann.id)) continue;
+            if (firstBounds.minId !== ann.minId) continue;
+
+            // startIdx부터 endIdx까지 연속 구간의 minId/maxId가 일치하는지 확인
+            let curMin = firstBounds.minId;
+            let curMax = firstBounds.maxId;
+            for (let endIdx = startIdx; endIdx < items.length; endIdx++) {
+                if (items[endIdx].type === 'ws') continue;
+                const b = getNodeBounds(items[endIdx]);
+                if (b) {
+                    if (b.minId < curMin) curMin = b.minId;
+                    if (b.maxId > curMax) curMax = b.maxId;
+                }
+                if (curMin === ann.minId && curMax === ann.maxId) {
+                    return { ann, endIdx };
+                }
+                if (curMax > ann.maxId || curMin < ann.minId) {
+                    break;
+                }
+            }
+        }
+        return null;
+    }
+
+    function hasAnnotationStartingAt(items, idx, ctx) {
+        return findAnnotationSpan(items, idx, ctx) !== null;
+    }
+
+    // 선택된 ID 집합을 하나의 연속된 seq 슬라이스로 해석
+    function resolveSelectionToSeqSlice(node, selSet) {
+        if (!node || selSet.size === 0) return { ok: false, reason: '항을 먼저 선택하세요.' };
+
+        if (node.type === 'seq') {
+            const items = node.items;
+            const intersecting = [];
+            for (let k = 0; k < items.length; k++) {
+                const b = getNodeBounds(items[k]);
+                if (!b) continue;
+                let hits = 0;
+                for (const id of b.ids) {
+                    if (selSet.has(id)) hits++;
+                }
+                if (hits > 0) intersecting.push({ idx: k, bounds: b, hits });
+            }
+
+            if (intersecting.length === 0) {
+                return { ok: false, reason: '선택한 항을 수식 구조에서 찾을 수 없습니다.' };
+            }
+
+            // 단일 항목만 겹치는 경우: 더 안쪽 seq로 들어갈 수 있는지 먼저 확인
+            if (intersecting.length === 1) {
+                const only = intersecting[0];
+                const item = items[only.idx];
+
+                const tryChild = (child) => {
+                    if (!child) return null;
+                    const cb = getNodeBounds(child);
+                    if (!cb) return null;
+                    for (const id of selSet) {
+                        if (!cb.ids.includes(id)) return null;
+                    }
+                    return resolveSelectionToSeqSlice(child, selSet);
+                };
+
+                if (item.type === 'group') {
+                    return tryChild(item.content) || { ok: false, reason: '선택 범위를 해석할 수 없습니다.' };
+                }
+                if (item.type === 'cmd2') {
+                    if (!selSet.has(item.id)) {
+                        const r1 = tryChild(item.arg1);
+                        if (r1) return r1;
+                        const r2 = tryChild(item.arg2);
+                        if (r2) return r2;
+                    }
+                } else if (item.type === 'delimited') {
+                    if (!selSet.has(item.id)) {
+                        const rb = tryChild(item.body);
+                        if (rb) return rb;
+                    }
+                } else if (item.type === 'sqrt') {
+                    if (!selSet.has(item.id)) {
+                        if (item.opt) {
+                            const ro = tryChild(item.opt);
+                            if (ro) return ro;
+                        }
+                        const rb = tryChild(item.body);
+                        if (rb) return rb;
+                    }
+                } else if (item.type === 'cmd1' || item.type === 'existing_textcolor') {
+                    const ra = tryChild(item.arg);
+                    if (ra) return ra;
+                } else if (item.type === 'scripted') {
+                    // 첨자(sub/sup) 내부만 선택된 경우는 첨자 안으로 진입 허용
+                    if (item.sub) {
+                        const rs = tryChild(item.sub);
+                        if (rs) return rs;
+                    }
+                    if (item.sup) {
+                        const rp = tryChild(item.sup);
+                        if (rp) return rp;
+                    }
+                    // base가 괄호/분수/근호 등 컨테이너이고 그 핸들이 직접 선택된 경우 scripted 전체로 확장
+                    const baseIsContainerSelected = (
+                        (item.base.type === 'cmd2' || item.base.type === 'delimited' || item.base.type === 'sqrt') &&
+                        selSet.has(item.base.id)
+                    );
+                    // base가 복합 구조이고 컨테이너 핸들 직접 선택이 아닐 때만 base 내부로 진입 허용
+                    if (item.base.type !== 'atom' && !baseIsContainerSelected) {
+                        const rb = tryChild(item.base);
+                        if (rb) return rb;
+                    }
+                    // plain atom base(예: p^j의 p) 또는 컨테이너 base 핸들만 선택된 경우 scripted 전체로 확장
+                    const expandedFromScript = only.hits < only.bounds.ids.length;
+                    const slicePreview = extractPlainLatex(item);
+                    return {
+                        ok: true,
+                        minId: only.bounds.minId,
+                        maxId: only.bounds.maxId,
+                        ids: only.bounds.ids,
+                        preview: slicePreview,
+                        expandedFromScript
+                    };
+                }
+
+                // 컨테이너 핸들(분수선, \left...\right 괄호, \sqrt 근호) 자체를 클릭한 경우 컨테이너 전체로 확장
+                const isContainerWithOwnId = item.type === 'cmd2' || item.type === 'delimited' || item.type === 'sqrt';
+                if (isContainerWithOwnId && selSet.has(item.id)) {
+                    return {
+                        ok: true,
+                        minId: only.bounds.minId,
+                        maxId: only.bounds.maxId,
+                        ids: only.bounds.ids,
+                        preview: extractPlainLatex(item),
+                        expandedFromScript: false
+                    };
+                }
+
+                // item 전체(컨테이너 포함) 또는 atom 단일 선택
+                if (only.hits === only.bounds.ids.length) {
+                    return {
+                        ok: true,
+                        minId: only.bounds.minId,
+                        maxId: only.bounds.maxId,
+                        ids: only.bounds.ids,
+                        preview: extractPlainLatex(item),
+                        expandedFromScript: false
+                    };
+                }
+                return { ok: false, reason: '구조 내부와 외부 항을 섞지 말고 같은 위치의 연속된 항을 선택하세요.' };
+            }
+
+            // 여러 형제 항목에 걸친 선택: 연속성 및 배리어 검사
+            const firstIdx = intersecting[0].idx;
+            const lastIdx = intersecting[intersecting.length - 1].idx;
+            let expandedFromScript = false;
+            const allIds = [];
+
+            for (let k = firstIdx; k <= lastIdx; k++) {
+                const it = items[k];
+                if (hasBarrierInNode(it)) {
+                    return { ok: false, reason: '정렬(&, \\\\)이나 \\color 같은 경계 명령을 가로질러 설명을 추가할 수 없습니다.' };
+                }
+                const b = getNodeBounds(it);
+                if (!b) continue;
+
+                let hits = 0;
+                for (const id of b.ids) {
+                    if (selSet.has(id)) hits++;
+                }
+
+                if (hits < b.ids.length) {
+                    const isContainerWithOwnId = it.type === 'cmd2' || it.type === 'delimited' || it.type === 'sqrt';
+                    if (isContainerWithOwnId && selSet.has(it.id)) {
+                        // 컨테이너 핸들이 선택되어 있으면 컨테이너 전체를 포함
+                    } else if (it.type === 'scripted') {
+                        // 경계/중간 항목이 scripted이고 base가 전부 선택(또는 컨테이너 base 핸들 선택)되어 첨자만 제외된 경우 자동 확장 허용
+                        const base = it.base;
+                        const baseIsContainerSelected = (base.type === 'cmd2' || base.type === 'delimited' || base.type === 'sqrt') && selSet.has(base.id);
+                        const baseIds = collectTokenInfo(base, []);
+                        const baseAllSelected = baseIds.length > 0 && baseIds.every(id => selSet.has(id));
+                        if (baseAllSelected || baseIsContainerSelected) {
+                            expandedFromScript = true;
+                        } else {
+                            return { ok: false, reason: '연속된 항을 선택해주세요. ("범위 선택" 버튼을 사용하면 편리합니다.)' };
+                        }
+                    } else {
+                        return { ok: false, reason: '연속된 항을 선택해주세요. ("범위 선택" 버튼을 사용하면 편리합니다.)' };
+                    }
+                }
+                for (const id of b.ids) allIds.push(id);
+            }
+
+            const minId = Math.min(...allIds);
+            const maxId = Math.max(...allIds);
+            const preview = items.slice(firstIdx, lastIdx + 1).map(extractPlainLatex).join('');
+            return {
+                ok: true,
+                minId,
+                maxId,
+                ids: allIds,
+                preview,
+                expandedFromScript
+            };
+        }
+
+        // seq가 아닌 단일 컨테이너 노드(group, cmd1 등)가 직접 전달된 경우
+        if (node.type === 'group') return resolveSelectionToSeqSlice(node.content, selSet);
+        if (node.type === 'cmd1' || node.type === 'existing_textcolor') return resolveSelectionToSeqSlice(node.arg, selSet);
+        return resolveSelectionToSeqSlice({ type: 'seq', items: [node] }, selSet);
+    }
+
+    // --- 프리뷰용 KaTeX 소스 생성 ---
+    function buildPreviewFromAST(node, inheritedColor = null, annCtx = null) {
+        switch (node.type) {
+            case 'ws':
+            case 'raw':
+                return node.text;
+
+            case 'seq': {
+                const items = node.items;
+                const out = [];
+                let idx = 0;
+                while (idx < items.length) {
+                    const match = findAnnotationSpan(items, idx, annCtx);
+                    if (match) {
+                        annCtx.consumed.add(match.ann.id);
+                        const slice = items.slice(idx, match.endIdx + 1);
+                        const inner = slice.map(it => buildPreviewFromAST(it, inheritedColor, annCtx)).join('');
+                        out.push(wrapWithAnnotation(match.ann, inner));
+                        idx = match.endIdx + 1;
+                        continue;
+                    }
+                    out.push(buildPreviewFromAST(items[idx], inheritedColor, annCtx));
+                    idx++;
+                }
+                return out.join('');
+            }
+
+            case 'group':
+                return `{${buildPreviewFromAST(node.content, inheritedColor, annCtx)}}`;
+
+            case 'atom': {
+                const ownColor = tokenColors[node.id] || null;
+                const inner = (ownColor && ownColor !== inheritedColor)
+                    ? `\\textcolor{${ownColor}}{${node.text}}`
+                    : node.text;
+                const cls = `math-term ${encodeClass(node.text)} idx-${node.id}`;
+                const wrapped = `\\htmlClass{${cls}}{${inner}}`;
+                if (node.isBigOp) return `\\mathop{${wrapped}}`;
+                if (node.mathType === 'bin') return `\\mathbin{${wrapped}}`;
+                if (node.mathType === 'rel') return `\\mathrel{${wrapped}}`;
+                if (node.mathType === 'open') return `\\mathopen{${wrapped}}`;
+                if (node.mathType === 'close') return `\\mathclose{${wrapped}}`;
+                return `{${wrapped}}`;
+            }
+
+            case 'cmd2': {
+                const ownColor = tokenColors[node.id] || null;
+                const eff = ownColor || inheritedColor;
+                const p1 = buildPreviewFromAST(node.arg1, eff, annCtx);
+                const p2 = buildPreviewFromAST(node.arg2, eff, annCtx);
+                const b1 = node.arg1.type === 'group' ? p1 : `{${p1}}`;
+                const b2 = node.arg2.type === 'group' ? p2 : `{${p2}}`;
+                const inner = `${node.cmd}${node.ws1}${b1}${node.ws2}${b2}`;
+                const colored = (ownColor && ownColor !== inheritedColor)
+                    ? `\\textcolor{${ownColor}}{${inner}}`
+                    : inner;
+                const cls = `math-term math-term-container ${encodeClass(node.cmd)} idx-${node.id}`;
+                return `{\\htmlClass{${cls}}{${colored}}}`;
+            }
+
+            case 'delimited': {
+                const ownColor = tokenColors[node.id] || null;
+                const eff = ownColor || inheritedColor;
+                const pBody = buildPreviewFromAST(node.body, eff, annCtx);
+                const inner = `\\left${node.leftWs}${node.left}${pBody}\\right${node.rightWs}${node.right}`;
+                const colored = (ownColor && ownColor !== inheritedColor)
+                    ? `\\textcolor{${ownColor}}{${inner}}`
+                    : inner;
+                const cls = `math-term math-term-container ${encodeClass(`\\left${node.left}...\\right${node.right}`)} idx-${node.id}`;
+                return `\\mathinner{\\htmlClass{${cls}}{${colored}}}`;
+            }
+
+            case 'sqrt': {
+                const ownColor = tokenColors[node.id] || null;
+                const eff = ownColor || inheritedColor;
+                const pOpt = node.opt ? `[${buildPreviewFromAST(node.opt, eff, annCtx)}]` : '';
+                const pBody = buildPreviewFromAST(node.body, eff, annCtx);
+                const bBody = node.body.type === 'group' ? pBody : `{${pBody}}`;
+                const inner = `\\sqrt${node.wsOpt}${pOpt}${node.wsBody}${bBody}`;
+                const colored = (ownColor && ownColor !== inheritedColor)
+                    ? `\\textcolor{${ownColor}}{${inner}}`
+                    : inner;
+                const cls = `math-term math-term-container ${encodeClass('\\sqrt')} idx-${node.id}`;
+                return `{\\htmlClass{${cls}}{${colored}}}`;
+            }
+
+            case 'cmd1': {
+                const pArg = buildPreviewFromAST(node.arg, inheritedColor, annCtx);
+                const bArg = node.arg.type === 'group' ? pArg : `{${pArg}}`;
+                return `${node.cmd}${node.ws}${bArg}`;
+            }
+
+            case 'existing_textcolor': {
+                const pArg = buildPreviewFromAST(node.arg, null, annCtx);
+                const bArg = node.arg.type === 'group' ? pArg : `{${pArg}}`;
+                return `${node.prefix}${node.wsBetween}${bArg}`;
+            }
+
+            case 'scripted': {
+                let res = buildPreviewFromAST(node.base, inheritedColor, annCtx);
+                const emitSub = () => {
+                    const p = buildPreviewFromAST(node.sub, inheritedColor, annCtx);
+                    const b = node.sub.type === 'group' ? p : `{${p}}`;
+                    return `${node.subWs}_${node.subArgWs}${b}`;
+                };
+                const emitSup = () => {
+                    const p = buildPreviewFromAST(node.sup, inheritedColor, annCtx);
+                    const b = node.sup.type === 'group' ? p : `{${p}}`;
+                    return `${node.supWs}^${node.supArgWs}${b}`;
+                };
+                if (node.subFirst) {
+                    if (node.sub) res += emitSub();
+                    if (node.sup) res += emitSup();
+                } else {
+                    if (node.sup) res += emitSup();
+                    if (node.sub) res += emitSub();
+                }
+                return res;
+            }
+        }
+        return '';
+    }
+
+    // --- 최종 출력용 AST 단일 색상 판정 & 병합 방출기 ---
+    function getUniformColor(node, inherited) {
+        switch (node.type) {
+            case 'ws':
+                return undefined; // 공백은 색상 판정에서 중립
+
+            case 'raw':
+                // & 나 \\ 같은 정렬/행렬 구분자는 절대 색칠 래퍼로 넘을 수 없음
+                return node.isBarrier ? MIXED : undefined;
+
+            case 'existing_textcolor':
+                return MIXED;
+
+            case 'atom':
+                return tokenColors[node.id] || inherited || null;
+
+            case 'group':
+                return getUniformColor(node.content, inherited);
+
+            case 'seq': {
+                let seen = undefined;
+                for (const item of node.items) {
+                    const c = getUniformColor(item, inherited);
+                    if (c === MIXED) return MIXED;
+                    if (c === undefined) continue;
+                    if (seen === undefined) seen = c;
+                    else if (seen !== c) return MIXED;
+                }
+                return seen === undefined ? (inherited || null) : seen;
+            }
+
+            case 'cmd2': {
+                const effSelf = tokenColors[node.id] || inherited || null;
+                const c1 = getUniformColor(node.arg1, effSelf);
+                if (c1 === MIXED) return MIXED;
+                const c2 = getUniformColor(node.arg2, effSelf);
+                if (c2 === MIXED) return MIXED;
+                if (c1 !== undefined && c1 !== effSelf) return MIXED;
+                if (c2 !== undefined && c2 !== effSelf) return MIXED;
+                return effSelf;
+            }
+
+            case 'delimited': {
+                const effSelf = tokenColors[node.id] || inherited || null;
+                const cb = getUniformColor(node.body, effSelf);
+                if (cb === MIXED) return MIXED;
+                if (cb !== undefined && cb !== effSelf) return MIXED;
+                return effSelf;
+            }
+
+            case 'sqrt': {
+                const effSelf = tokenColors[node.id] || inherited || null;
+                if (node.opt) {
+                    const co = getUniformColor(node.opt, effSelf);
+                    if (co === MIXED || (co !== undefined && co !== effSelf)) return MIXED;
+                }
+                const cb = getUniformColor(node.body, effSelf);
+                if (cb === MIXED || (cb !== undefined && cb !== effSelf)) return MIXED;
+                return effSelf;
+            }
+
+            case 'cmd1': {
+                // \hat, \mathbf 등은 명령 자체에 색상을 줄 수 없으므로 내부가 inherited와 다르면 MIXED
+                const ca = getUniformColor(node.arg, inherited);
+                if (ca === MIXED) return MIXED;
+                if (ca !== undefined && ca !== (inherited || null)) return MIXED;
+                return inherited || null;
+            }
+
+            case 'scripted': {
+                let seen = getUniformColor(node.base, inherited);
+                if (seen === MIXED) return MIXED;
+                for (const part of [node.sub, node.sup]) {
+                    if (!part) continue;
+                    const cp = getUniformColor(part, inherited);
+                    if (cp === MIXED) return MIXED;
+                    if (cp === undefined) continue;
+                    if (seen === undefined) seen = cp;
+                    else if (seen !== cp) return MIXED;
+                }
+                return seen === undefined ? (inherited || null) : seen;
+            }
+        }
+        return MIXED;
+    }
+
+    function emitArg(argNode, inherited, annCtx = null) {
+        if (argNode.type === 'group') {
+            return `{${emitOutputFromAST(argNode.content, inherited, annCtx)}}`;
+        }
+        const raw = emitOutputFromAST(argNode, inherited, annCtx);
+        // 원래 중괄호가 없던 단일 토큰(p^j, \frac12 등)이 \textcolor{...}{...} 등으로 확장된 경우에만 {} 추가
+        if (argNode.type === 'atom' && raw === argNode.text) {
+            return raw;
+        }
+        if (raw.startsWith('{') && raw.endsWith('}')) {
+            return raw;
+        }
+        return `{${raw}}`;
+    }
+
+    function emitOutputFromAST(node, inherited = null, annCtx = null) {
+        switch (node.type) {
+            case 'ws':
+            case 'raw':
+                return node.text;
+
+            case 'group':
+                return `{${emitOutputFromAST(node.content, inherited, annCtx)}}`;
+
+            case 'atom': {
+                const own = tokenColors[node.id] || null;
+                if (own && own !== inherited) {
+                    const colored = formatColorTag(own, node.text);
+                    return node.isBigOp ? `\\mathop{${colored}}` : colored;
+                }
+                return node.text;
+            }
+
+            case 'seq': {
+                const items = node.items;
+                const out = [];
+                let idx = 0;
+                // 미등록 명령어(raw '\...') 직후의 인자 그룹({...}) 바깥으로 \textcolor를 끌어올리지 않도록 보호
+                // (\cmd\textcolor{...}{{...}} 문법 오류 방지)
+                let afterRawCmd = false;
+                const isRawCommand = (n) => n && n.type === 'raw' && !n.isBarrier && n.text.startsWith('\\');
+                const isArgGroup = (n) => n && (n.type === 'group' || (n.type === 'scripted' && n.base.type === 'group'));
+
+                while (idx < items.length) {
+                    const cur = items[idx];
+                    if (cur.type === 'ws') {
+                        out.push(cur.text);
+                        idx++;
+                        continue;
+                    }
+
+                    // 설명(\underbrace 등)은 항상 기본 색상(inherited=null)을 유지하므로 색상 병합보다 먼저 래핑
+                    const annMatch = findAnnotationSpan(items, idx, annCtx);
+                    if (annMatch) {
+                        annCtx.consumed.add(annMatch.ann.id);
+                        afterRawCmd = false;
+                        const sliceSeq = { type: 'seq', items: items.slice(idx, annMatch.endIdx + 1) };
+                        const inner = emitOutputFromAST(sliceSeq, null, annCtx);
+                        out.push(wrapWithAnnotation(annMatch.ann, inner));
+                        idx = annMatch.endIdx + 1;
+                        continue;
+                    }
+
+                    if (afterRawCmd && isArgGroup(cur)) {
+                        if (cur.type === 'scripted') {
+                            out.push(emitScriptedParts(cur, inherited, annCtx));
+                            afterRawCmd = false;
+                        } else {
+                            out.push(emitOutputFromAST(cur, inherited, annCtx));
+                        }
+                        idx++;
+                        continue;
+                    }
+
+                    if (isRawCommand(cur)) {
+                        out.push(cur.text);
+                        afterRawCmd = true;
+                        idx++;
+                        continue;
+                    }
+
+                    afterRawCmd = false;
+                    const u = getUniformColor(cur, inherited);
+                    // 현재 컨텍스트(inherited)와 다른 단색 구간이면 인접한 같은 색 항목들(중간 공백 포함)을 병합
+                    if (u && u !== MIXED && u !== inherited) {
+                        const runNodes = [cur];
+                        let j = idx + 1;
+                        while (j < items.length) {
+                            let k = j;
+                            while (k < items.length && items[k].type === 'ws') k++;
+                            if (
+                                k < items.length &&
+                                !hasAnnotationStartingAt(items, k, annCtx) &&
+                                getUniformColor(items[k], inherited) === u
+                            ) {
+                                for (let w = j; w <= k; w++) runNodes.push(items[w]);
+                                j = k + 1;
+                            } else {
+                                break;
+                            }
+                        }
+
+                        // 뒤따르는 항목이 scripted(예: (1-p)^{n-j}의 )^{n-j})이고,
+                        // 그 base가 같은 색상 u이면서 runNodes에 키가 큰 블록이 없으면 base까지 한 색으로 묶어 첨자를 붙임
+                        let trailingScripted = null;
+                        const isInlinePlain = (n) => (n.type === 'atom' && !n.isBigOp) || n.type === 'ws';
+                        if (
+                            j < items.length &&
+                            !hasAnnotationStartingAt(items, j, annCtx) &&
+                            items[j].type === 'scripted' &&
+                            getUniformColor(items[j], inherited) === MIXED &&
+                            getUniformColor(items[j].base, inherited) === u &&
+                            items[j].base.type === 'atom' &&
+                            !items[j].base.isBigOp &&
+                            runNodes.every(isInlinePlain)
+                        ) {
+                            trailingScripted = items[j];
+                            runNodes.push(trailingScripted.base);
+                            j++;
+                        }
+
+                        // 단일 빅오퍼레이터(\sum 등)가 첨자 없이 단독 색칠된 경우 \mathop 보존
+                        if (!trailingScripted && runNodes.length === 1 && runNodes[0].type === 'atom' && runNodes[0].isBigOp) {
+                            out.push(`\\mathop{${formatColorTag(u, runNodes[0].text)}}`);
+                        } else {
+                            const mergedInner = runNodes.map(n => emitOutputFromAST(n, u, annCtx)).join('');
+                            let coloredRun = formatColorTag(u, mergedInner);
+                            if (trailingScripted) {
+                                coloredRun += emitScriptedScriptsOnly(trailingScripted, inherited, annCtx);
+                            }
+                            out.push(coloredRun);
+                        }
+                        idx = j;
+                    } else {
+                        out.push(emitOutputFromAST(cur, inherited, annCtx));
+                        idx++;
+                    }
+                }
+                return out.join('');
+            }
+
+            case 'cmd2': {
+                const own = tokenColors[node.id] || null;
+                const nextInh = own || inherited;
+                const s1 = emitArg(node.arg1, nextInh, annCtx);
+                const s2 = emitArg(node.arg2, nextInh, annCtx);
+                const inner = `${node.cmd}${node.ws1}${s1}${node.ws2}${s2}`;
+                if (own && own !== inherited) {
+                    return formatColorTag(own, inner);
+                }
+                return inner;
+            }
+
+            case 'delimited': {
+                const own = tokenColors[node.id] || null;
+                const nextInh = own || inherited;
+                const bodyStr = emitOutputFromAST(node.body, nextInh, annCtx);
+                const inner = `\\left${node.leftWs}${node.left}${bodyStr}\\right${node.rightWs}${node.right}`;
+                if (own && own !== inherited) {
+                    return formatColorTag(own, inner);
+                }
+                return inner;
+            }
+
+            case 'sqrt': {
+                const own = tokenColors[node.id] || null;
+                const nextInh = own || inherited;
+                const optStr = node.opt ? `[${emitOutputFromAST(node.opt, nextInh, annCtx)}]` : '';
+                const bodyStr = emitArg(node.body, nextInh, annCtx);
+                const inner = `\\sqrt${node.wsOpt}${optStr}${node.wsBody}${bodyStr}`;
+                if (own && own !== inherited) {
+                    return formatColorTag(own, inner);
+                }
+                return inner;
+            }
+
+            case 'cmd1': {
+                const sArg = emitArg(node.arg, inherited, annCtx);
+                return `${node.cmd}${node.ws}${sArg}`;
+            }
+
+            case 'existing_textcolor': {
+                const sArg = emitArg(node.arg, null, annCtx);
+                return `${node.prefix}${node.wsBetween}${sArg}`;
+            }
+
+            case 'scripted': {
+                // 전체 하위 트리(base + sub + sup)가 inherited와 다른 단일 색상이면 통째로 끌어올림(호이스팅)
+                const wholeColor = getUniformColor(node, inherited);
+                if (wholeColor && wholeColor !== MIXED && wholeColor !== inherited) {
+                    const inner = emitScriptedParts(node, wholeColor, annCtx);
+                    return formatColorTag(wholeColor, inner);
+                }
+                return emitScriptedParts(node, inherited, annCtx);
+            }
+        }
+        return '';
+    }
+
+    function emitScriptedScriptsOnly(node, inherited, annCtx = null) {
+        let res = '';
+        const emitSub = () => `${node.subWs}_${node.subArgWs}${emitArg(node.sub, inherited, annCtx)}`;
+        const emitSup = () => `${node.supWs}^${node.supArgWs}${emitArg(node.sup, inherited, annCtx)}`;
+
+        if (node.subFirst) {
+            if (node.sub) res += emitSub();
+            if (node.sup) res += emitSup();
+        } else {
+            if (node.sup) res += emitSup();
+            if (node.sub) res += emitSub();
+        }
+        return res;
+    }
+
+    function emitScriptedParts(node, inherited, annCtx = null) {
+        return emitOutputFromAST(node.base, inherited, annCtx) + emitScriptedScriptsOnly(node, inherited, annCtx);
+    }
+
+    // --- 혼합 텍스트(일반 글 + 여러 수식 블록) 처리 ---
+    // 직전 연속 백슬래시 개수가 홀수일 때만 이스케이프된 \$로 판별 (\\$는 닫는 $로 정상 처리)
+    function isEscaped(str, index) {
+        let count = 0;
+        for (let k = index - 1; k >= 0 && str[k] === '\\'; k--) count++;
+        return count % 2 === 1;
+    }
+
+    function splitMixedText(rawInput) {
+        const segments = [];
+        const len = rawInput.length;
+        let i = 0;
+        let textStart = 0;
+
+        const flushText = (end) => {
+            if (end > textStart) {
+                segments.push({ type: 'text', content: rawInput.slice(textStart, end) });
+            }
+        };
+
+        while (i < len) {
+            // $$ ... $$
+            if (rawInput.startsWith('$$', i) && !isEscaped(rawInput, i)) {
+                let j = i + 2;
+                let closeIdx = -1;
+                while (j < len) {
+                    if (rawInput.startsWith('$$', j) && !isEscaped(rawInput, j)) {
+                        closeIdx = j;
+                        break;
+                    }
+                    j++;
+                }
+                if (closeIdx > i + 2) {
+                    flushText(i);
+                    const inner = rawInput.slice(i + 2, closeIdx);
+                    segments.push({ type: 'math', open: '$$', close: '$$', content: inner.replace(/₩/g, '\\') });
+                    i = closeIdx + 2;
+                    textStart = i;
+                    continue;
+                }
+            }
+
+            // \[ ... \]
+            if (rawInput.startsWith('\\[', i) && !isEscaped(rawInput, i)) {
+                let j = i + 2;
+                let closeIdx = -1;
+                while (j < len) {
+                    if (rawInput.startsWith('\\]', j) && !isEscaped(rawInput, j)) {
+                        closeIdx = j;
+                        break;
+                    }
+                    j++;
+                }
+                if (closeIdx > i + 2) {
+                    flushText(i);
+                    const inner = rawInput.slice(i + 2, closeIdx);
+                    segments.push({ type: 'math', open: '\\[', close: '\\]', content: inner.replace(/₩/g, '\\') });
+                    i = closeIdx + 2;
+                    textStart = i;
+                    continue;
+                }
+            }
+
+            // \( ... \)
+            if (rawInput.startsWith('\\(', i) && !isEscaped(rawInput, i)) {
+                let j = i + 2;
+                let closeIdx = -1;
+                while (j < len) {
+                    if (rawInput.startsWith('\\)', j) && !isEscaped(rawInput, j)) {
+                        closeIdx = j;
+                        break;
+                    }
+                    j++;
+                }
+                if (closeIdx > i + 2) {
+                    flushText(i);
+                    const inner = rawInput.slice(i + 2, closeIdx);
+                    segments.push({ type: 'math', open: '\\(', close: '\\)', content: inner.replace(/₩/g, '\\') });
+                    i = closeIdx + 2;
+                    textStart = i;
+                    continue;
+                }
+            }
+
+            // $ ... $ (단일 달러, 이스케이프 \$ 제외, \\$ 허용)
+            if (rawInput[i] === '$' && !isEscaped(rawInput, i) && rawInput[i + 1] !== '$') {
+                let j = i + 1;
+                let closeIdx = -1;
+                while (j < len) {
+                    if (rawInput[j] === '$' && !isEscaped(rawInput, j)) {
+                        closeIdx = j;
+                        break;
+                    }
+                    j++;
+                }
+                if (closeIdx > i + 1) {
+                    flushText(i);
+                    const inner = rawInput.slice(i + 1, closeIdx);
+                    segments.push({ type: 'math', open: '$', close: '$', content: inner.replace(/₩/g, '\\') });
+                    i = closeIdx + 1;
+                    textStart = i;
+                    continue;
+                }
+            }
+
+            i++;
+        }
+
+        flushText(len);
+        return segments;
+    }
+
+    function compileMixedText(rawInput) {
+        tokenRegistry = [];
+        tokenBlockIds = [];
+        blockASTs = [];
+        let tokenIdx = 0;
+        let blockIdx = 0;
+        const nextId = () => tokenIdx++;
+
+        const segments = splitMixedText(rawInput);
+        let previewSource = '';
+        let outputSource = '';
+
+        for (const seg of segments) {
+            if (seg.type === 'text') {
+                previewSource += seg.content;
+                outputSource += seg.content;
+            } else {
+                const curBlockIdx = blockIdx++;
+                const ast = parseMathToAST(seg.content, nextId, curBlockIdx);
+                blockASTs[curBlockIdx] = ast;
+
+                const blockAnns = annotations.filter(a => a.blockIdx === curBlockIdx);
+                const previewCtx = { blockAnns, consumed: new Set() };
+                const outputCtx = { blockAnns, consumed: new Set() };
+
+                previewSource += `${seg.open}${buildPreviewFromAST(ast, null, previewCtx)}${seg.close}`;
+                outputSource += `${seg.open}${emitOutputFromAST(ast, null, outputCtx)}${seg.close}`;
+            }
+        }
+        return { previewSource, outputSource };
+    }
+
+    // --- 렌더링 및 UI 업데이트 ---
+    function parseAndRender() {
+        const rawInput = document.getElementById('latexInput').value;
+        const { previewSource, outputSource } = compileMixedText(rawInput);
+        const previewEl = document.getElementById('preview');
+
+        // textContent를 사용하여 <, >, 다중 줄 $$...$$ 깨짐 및 XSS 원천 차단
+        previewEl.textContent = previewSource;
+
+        try {
+            renderMathInElement(previewEl, {
+                delimiters: [
+                    { left: '$$', right: '$$', display: true },
+                    { left: '\\[', right: '\\]', display: true },
+                    { left: '$', right: '$', display: false },
+                    { left: '\\(', right: '\\)', display: false }
+                ],
+                trust: (ctx) => ctx.command === '\\htmlClass',
+                throwOnError: true
+            });
+            document.getElementById('latexOutput').value = outputSource;
+        } catch (err) {
+            previewEl.textContent = '';
+            const errBox = document.createElement('div');
+            errBox.className = 'preview-error';
+            errBox.textContent = `KaTeX 문법 에러: ${err.message}`;
+
+            const dbgBox = document.createElement('div');
+            dbgBox.className = 'preview-debug';
+            dbgBox.textContent = `[디버깅용 파싱 코드]\n${previewSource}`;
+
+            previewEl.appendChild(errBox);
+            previewEl.appendChild(dbgBox);
+            document.getElementById('latexOutput').value = outputSource;
+        }
+
+        updateSelectionStyles();
+        updateUndoButton();
+        renderAnnotationList();
+    }
+
+    function showHint(msg) {
+        const el = document.getElementById('hintMsg');
+        el.textContent = msg;
+        if (hintTimer) clearTimeout(hintTimer);
+        if (msg) {
+            hintTimer = setTimeout(() => { el.textContent = ''; }, 3000);
+        }
+    }
+
+    function setMode(mode) {
+        currentMode = mode;
+        document.getElementById('modeSearchBtn').classList.toggle('active', mode === 'search');
+        document.getElementById('modeSingleBtn').classList.toggle('active', mode === 'single');
+        selectedIds.clear();
+        updateSelectionStyles();
+    }
+
+    function clearSelection() {
+        selectedIds.clear();
+        updateSelectionStyles();
+    }
+
+    function applyRangeSelection() {
+        if (selectedIds.size < 2) {
+            showHint('범위 선택을 하려면 먼저 시작 항과 끝 항, 최소 2개를 선택하세요.');
+            return;
+        }
+        const idsArray = Array.from(selectedIds).sort((a, b) => a - b);
+        const firstBlock = tokenBlockIds[idsArray[0]];
+        const hasDifferentBlock = idsArray.some(id => tokenBlockIds[id] !== firstBlock);
+        if (hasDifferentBlock) {
+            showHint('범위 선택은 같은 수식 블록 안의 항들만 선택할 수 있습니다.');
+            return;
+        }
+        const minId = idsArray[0];
+        const maxId = idsArray[idsArray.length - 1];
+
+        for (let idx = minId; idx <= maxId; idx++) {
+            if (tokenRegistry[idx] !== undefined && tokenBlockIds[idx] === firstBlock) {
+                selectedIds.add(idx);
+            }
+        }
+        // 범위 선택 직후 추가 클릭 시 찾기 모드에 의해 범위가 날아가지 않도록 개별 모드로 자동 전환
+        if (currentMode === 'search') {
+            currentMode = 'single';
+            document.getElementById('modeSearchBtn').classList.remove('active');
+            document.getElementById('modeSingleBtn').classList.add('active');
+            showHint('범위가 선택되었습니다. (개별 모드로 전환됨)');
+        }
+        updateSelectionStyles();
+    }
+
+    // --- 이벤트 위임 (중첩 컨테이너 hover/click 깔끔하게 분리) ---
+    (function setupPreviewEvents() {
+        const previewEl = document.getElementById('preview');
+        let currentHoverTerm = null;
+
+        function clearHover() {
+            document.querySelectorAll('#preview .math-term.hovered').forEach(el => el.classList.remove('hovered'));
+            currentHoverTerm = null;
+        }
+
+        previewEl.addEventListener('mouseover', (e) => {
+            const term = e.target.closest('.math-term');
+            if (!term || !previewEl.contains(term)) {
+                if (currentHoverTerm) clearHover();
+                return;
+            }
+            if (term === currentHoverTerm) return;
+            clearHover();
+            currentHoverTerm = term;
+
+            if (currentMode === 'search') {
+                const valClass = Array.from(term.classList).find(c => c.startsWith('term-'));
+                if (valClass) {
+                    previewEl.querySelectorAll(`.${valClass}`).forEach(el => el.classList.add('hovered'));
+                    return;
+                }
+            }
+            term.classList.add('hovered');
+        });
+
+        previewEl.addEventListener('mouseleave', clearHover);
+
+        previewEl.addEventListener('click', (e) => {
+            const term = e.target.closest('.math-term');
+            if (!term || !previewEl.contains(term)) {
+                selectedIds.clear();
+                updateSelectionStyles();
+                return;
+            }
+
+            const idClass = Array.from(term.classList).find(c => c.startsWith('idx-'));
+            if (!idClass) return;
+            const currentId = parseInt(idClass.replace('idx-', ''), 10);
+            const isAlreadySelected = selectedIds.has(currentId);
+
+            if (currentMode === 'search') {
+                if (isAlreadySelected) {
+                    selectedIds.delete(currentId);
+                } else {
+                    const clickedVal = tokenRegistry[currentId];
+                    const firstSelectedVal = selectedIds.size > 0
+                        ? tokenRegistry[Array.from(selectedIds)[0]]
+                        : undefined;
+                    if (firstSelectedVal !== undefined && firstSelectedVal !== clickedVal) {
+                        selectedIds.clear();
+                    }
+                    tokenRegistry.forEach((val, idx) => {
+                        if (val === clickedVal) selectedIds.add(idx);
+                    });
+                }
+            } else {
+                if (isAlreadySelected) selectedIds.delete(currentId);
+                else selectedIds.add(currentId);
+            }
+            updateSelectionStyles();
+        });
+    })();
+
+    function updateSelectionStyles() {
+        document.querySelectorAll('#preview .math-term').forEach(el => {
+            const idClass = Array.from(el.classList).find(c => c.startsWith('idx-'));
+            if (idClass) {
+                const id = parseInt(idClass.replace('idx-', ''), 10);
+                el.classList.toggle('selected', selectedIds.has(id));
+            }
+        });
+        document.getElementById('selectionInfo').textContent = `선택됨: ${selectedIds.size}개`;
+    }
+
+    function updateUndoButton() {
+        document.getElementById('undoBtn').disabled = colorHistory.length === 0;
+    }
+
+    function pushHistory(snapshotColors, snapshotInput = null, snapshotAnnotations = annotations) {
+        colorHistory.push({
+            colors: { ...snapshotColors },
+            annotations: cloneAnnotations(snapshotAnnotations),
+            input: snapshotInput
+        });
+        if (colorHistory.length > MAX_HISTORY) {
+            colorHistory.shift();
+        }
+    }
+
+    function applyColor(color) {
+        if (selectedIds.size === 0) {
+            showHint('먼저 수식에서 색칠할 기호나 구조(분수선, 괄호, ∑ 등)를 선택하세요.');
+            return;
+        }
+        // 실제로 색상이 바뀌는 항이 있을 때만 Undo 스택에 저장
+        let changed = false;
+        selectedIds.forEach(id => {
+            const cur = tokenColors[id] ?? null;
+            if (cur !== color) changed = true;
+        });
+        if (!changed) {
+            selectedIds.clear();
+            updateSelectionStyles();
+            return;
+        }
+        pushHistory(tokenColors);
+        selectedIds.forEach(id => {
+            if (color === null) delete tokenColors[id];
+            else tokenColors[id] = color;
+        });
+        selectedIds.clear();
+        parseAndRender();
+    }
+
+    function applyCustomColor() {
+        const picker = document.getElementById('customColorPicker');
+        applyColor(picker.value);
+    }
+
+    // --- 수식 설명 추가 / 수정 / 삭제 ---
+    function setAnnotationInputMode(isLatex) {
+        annotationInputIsLatex = !!isLatex;
+        document.getElementById('annModeTextBtn').classList.toggle('active', !annotationInputIsLatex);
+        document.getElementById('annModeLatexBtn').classList.toggle('active', annotationInputIsLatex);
+        const inputEl = document.getElementById('annotationLabel');
+        inputEl.placeholder = annotationInputIsLatex
+            ? 'LaTeX 수식 입력 (예: = 0, \\to \\infty)'
+            : '설명 입력 (예: 할인계수, 위험중립확률)';
+    }
+
+    function renderAnnotationList() {
+        const listEl = document.getElementById('annotationList');
+        const resetBtn = document.getElementById('resetAnnotationsBtn');
+        if (resetBtn) resetBtn.disabled = annotations.length === 0;
+        if (!listEl) return;
+
+        listEl.textContent = '';
+        if (annotations.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'annotation-empty';
+            empty.textContent = '추가된 설명이 없습니다. 위 수식에서 연속된 항을 선택한 뒤 설명을 입력하세요.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        const kindLabels = [
+            ['underbrace', '\\underbrace (아래 괄호)'],
+            ['overbrace', '\\overbrace (위 괄호)'],
+            ['underset', '\\underset (아래 글자)'],
+            ['overset', '\\overset (위 글자)']
+        ];
+
+        for (const ann of annotations) {
+            const row = document.createElement('div');
+            row.className = 'annotation-item';
+
+            const badge = document.createElement('span');
+            badge.className = 'annotation-target-badge';
+            badge.textContent = ann.targetPreview || `[${ann.minId}..${ann.maxId}]`;
+            badge.title = ann.targetPreview || '';
+            row.appendChild(badge);
+
+            const sel = document.createElement('select');
+            sel.className = 'annotation-select';
+            sel.setAttribute('aria-label', '설명 형태 변경');
+            for (const [val, text] of kindLabels) {
+                const opt = document.createElement('option');
+                opt.value = val;
+                opt.textContent = text;
+                if (val === ann.kind) opt.selected = true;
+                sel.appendChild(opt);
+            }
+            sel.addEventListener('change', () => updateAnnotationKind(ann.id, sel.value));
+            row.appendChild(sel);
+
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.className = 'annotation-input';
+            inp.value = ann.label;
+            inp.setAttribute('aria-label', '설명 문구 수정');
+            inp.addEventListener('change', () => updateAnnotationLabel(ann.id, inp.value));
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    updateAnnotationLabel(ann.id, inp.value);
+                    inp.blur();
+                }
+            });
+            row.appendChild(inp);
+
+            const modeBtn = document.createElement('button');
+            modeBtn.type = 'button';
+            modeBtn.className = 'annotation-mode-chip' + (ann.isLatex ? ' is-latex' : '');
+            modeBtn.textContent = ann.isLatex ? '수식' : '텍스트';
+            modeBtn.title = '클릭하여 텍스트 / LaTeX 수식 모드 전환';
+            modeBtn.addEventListener('click', () => toggleAnnotationMode(ann.id));
+            row.appendChild(modeBtn);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'annotation-del-btn';
+            delBtn.textContent = '삭제';
+            delBtn.addEventListener('click', () => deleteAnnotation(ann.id));
+            row.appendChild(delBtn);
+
+            listEl.appendChild(row);
+        }
+    }
+
+    function addAnnotation() {
+        const labelInput = document.getElementById('annotationLabel');
+        const kindSelect = document.getElementById('annotationKind');
+        const label = labelInput.value.trim();
+        const kind = ANNOTATION_KINDS.has(kindSelect.value) ? kindSelect.value : 'underbrace';
+
+        if (selectedIds.size === 0) {
+            showHint('먼저 수식에서 설명을 붙일 항(또는 범위)을 선택하세요.');
+            return;
+        }
+        if (!label) {
+            showHint('추가할 설명 내용을 입력하세요.');
+            labelInput.focus();
+            return;
+        }
+
+        const idsArray = Array.from(selectedIds).sort((a, b) => a - b);
+        const blockIdx = tokenBlockIds[idsArray[0]];
+        if (blockIdx === undefined || idsArray.some(id => tokenBlockIds[id] !== blockIdx)) {
+            showHint('설명은 같은 수식 블록 안의 연속된 항에만 추가할 수 있습니다.');
+            return;
+        }
+
+        const ast = blockASTs[blockIdx];
+        const res = resolveSelectionToSeqSlice(ast, selectedIds);
+        if (!res.ok) {
+            showHint(res.reason);
+            return;
+        }
+
+        // 단일 계층: 기존 설명과 하나라도 겹치면 차단
+        const newIdSet = new Set(res.ids);
+        const overlaps = annotations.some(a =>
+            a.blockIdx === blockIdx && a.ids.some(id => newIdSet.has(id))
+        );
+        if (overlaps) {
+            showHint('이미 설명이 지정된 항과 겹칩니다. 기존 설명을 먼저 삭제하거나 다른 항을 선택하세요.');
+            return;
+        }
+
+        pushHistory(tokenColors);
+        annotations.push({
+            id: annotationSeqId++,
+            blockIdx,
+            minId: res.minId,
+            maxId: res.maxId,
+            ids: res.ids.slice(),
+            kind,
+            label,
+            isLatex: annotationInputIsLatex,
+            targetPreview: res.preview
+        });
+
+        labelInput.value = '';
+        selectedIds.clear();
+        if (res.expandedFromScript) {
+            showHint('첨자 구조 보호를 위해 위·아래 첨자를 포함한 전체 항에 설명을 추가했습니다.');
+        }
+        parseAndRender();
+    }
+
+    function updateAnnotationKind(annId, nextKind) {
+        if (!ANNOTATION_KINDS.has(nextKind)) return;
+        const target = annotations.find(a => a.id === annId);
+        if (!target || target.kind === nextKind) return;
+        pushHistory(tokenColors);
+        target.kind = nextKind;
+        parseAndRender();
+    }
+
+    function updateAnnotationLabel(annId, nextLabel) {
+        const trimmed = nextLabel.trim();
+        const target = annotations.find(a => a.id === annId);
+        if (!target) return;
+        if (!trimmed) {
+            showHint('설명 문구는 비워둘 수 없습니다. 필요 없으면 삭제 버튼을 눌러주세요.');
+            renderAnnotationList();
+            return;
+        }
+        if (target.label === trimmed) return;
+        pushHistory(tokenColors);
+        target.label = trimmed;
+        parseAndRender();
+    }
+
+    function toggleAnnotationMode(annId) {
+        const target = annotations.find(a => a.id === annId);
+        if (!target) return;
+        pushHistory(tokenColors);
+        target.isLatex = !target.isLatex;
+        parseAndRender();
+    }
+
+    function deleteAnnotation(annId) {
+        const idx = annotations.findIndex(a => a.id === annId);
+        if (idx === -1) return;
+        pushHistory(tokenColors);
+        annotations.splice(idx, 1);
+        parseAndRender();
+    }
+
+    function resetAnnotations() {
+        if (annotations.length === 0) return;
+        pushHistory(tokenColors);
+        annotations = [];
+        parseAndRender();
+    }
+
+    function undoColor() {
+        if (colorHistory.length === 0) return;
+        const entry = colorHistory.pop();
+        if (entry.input !== null) {
+            const inputEl = document.getElementById('latexInput');
+            inputEl.value = entry.input;
+            lastLatexInput = entry.input;
+        }
+        tokenColors = { ...entry.colors };
+        annotations = cloneAnnotations(entry.annotations || []);
+        selectedIds.clear();
+        parseAndRender();
+    }
+
+    function resetInput() {
+        const inputEl = document.getElementById('latexInput');
+        if (inputEl.value === '' && Object.keys(tokenColors).length === 0 && annotations.length === 0) {
+            inputEl.focus();
+            return;
+        }
+        if (Object.keys(tokenColors).length > 0 || annotations.length > 0 || inputEl.value !== '') {
+            pushHistory(tokenColors, inputEl.value, annotations);
+        }
+        inputEl.value = '';
+        lastLatexInput = '';
+        tokenColors = {};
+        annotations = [];
+        selectedIds.clear();
+        parseAndRender();
+        inputEl.focus();
+    }
+
+    function resetColors() {
+        if (Object.keys(tokenColors).length === 0) return;
+        pushHistory(tokenColors);
+        tokenColors = {};
+        selectedIds.clear();
+        parseAndRender();
+    }
+
+    function setOutputFormat(fmt) {
+        outputFormat = fmt;
+        document.getElementById('fmtKatexBtn').classList.toggle('active', fmt === 'katex');
+        document.getElementById('fmtLatexBtn').classList.toggle('active', fmt === 'latex');
+        parseAndRender();
+    }
+
+    function toggleTheme() {
+        const body = document.body;
+        const btn = document.getElementById('themeToggle');
+        body.classList.toggle('light-mode');
+        btn.textContent = body.classList.contains('light-mode') ? '🌙 다크모드로 보기' : '☀️ 라이트모드로 보기';
+    }
+
+    function showCopySuccess() {
+        const copyBtn = document.getElementById('copyBtn');
+        copyBtn.textContent = 'Copied!';
+        copyBtn.style.backgroundColor = '#2e7d32';
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+            copyBtn.textContent = '코드 복사';
+            copyBtn.style.backgroundColor = '';
+            copyTimer = null;
+        }, 1200);
+    }
+
+    function copyToClipboard() {
+        const outputEl = document.getElementById('latexOutput');
+        const text = outputEl.value;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(showCopySuccess).catch(() => fallbackCopy(outputEl));
+        } else {
+            fallbackCopy(outputEl);
+        }
+    }
+
+    function fallbackCopy(outputEl) {
+        try {
+            outputEl.select();
+            const ok = document.execCommand('copy');
+            window.getSelection()?.removeAllRanges();
+            if (ok) showCopySuccess();
+            else showHint('클립보드 복사에 실패했습니다. 출력창에서 직접 복사해주세요.');
+        } catch (err) {
+            showHint('클립보드 복사에 실패했습니다. 출력창에서 직접 복사해주세요.');
+        }
+    }
+
+    document.getElementById('latexInput').addEventListener('input', (e) => {
+        const nextVal = e.target.value;
+        if (Object.keys(tokenColors).length > 0 || annotations.length > 0) {
+            pushHistory(tokenColors, lastLatexInput, annotations);
+            showHint('입력이 변경되어 색상과 설명이 초기화되었습니다. (실행 취소/Ctrl+Z로 복구 가능)');
+        }
+        lastLatexInput = nextVal;
+        tokenColors = {};
+        annotations = [];
+        selectedIds.clear();
+        parseAndRender();
+    });
+
+    document.getElementById('annotationLabel').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addAnnotation();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        const target = e.target;
+        const isEditingText = target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT');
+
+        // Esc: 현재 선택 해제
+        if (e.key === 'Escape' && selectedIds.size > 0) {
+            clearSelection();
+            return;
+        }
+
+        // Ctrl+Z / Cmd+Z (텍스트 입력창 외부에서만 색상/초기화 실행 취소 가로채기)
+        if (!isEditingText && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+            if (colorHistory.length > 0) {
+                e.preventDefault();
+                undoColor();
+            }
+        }
+    });
+
+    parseAndRender();
+</script>
+
+</body>
+</html>
